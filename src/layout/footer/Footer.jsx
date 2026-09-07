@@ -291,6 +291,16 @@ export default function Footer() {
 
                     {/* Copyright */}
                     <motion.div variants={footerItemVariants} className="flex flex-col items-center gap-1.5 text-center">
+                        {/* Anchor biasa, bukan navigasi router: indeks A-Z adalah
+                            halaman statis di luar SPA dan butuh muat halaman penuh. */}
+                        <a
+                            href="/daftar-anime"
+                            className={`inline-flex min-h-11 items-center rounded-lg px-2 text-[10px] font-semibold uppercase tracking-[0.18em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 ${
+                                isDark ? "text-white/40 hover:text-white/70" : "text-gray-400 hover:text-gray-700"
+                            }`}
+                        >
+                            Daftar anime A-Z
+                        </a>
                         <p className={`text-[10px] font-medium uppercase tracking-[0.18em] ${isDark ? "text-white/30" : "text-gray-400"}`}>
                             Dibuat untuk penggemar anime
                         </p>

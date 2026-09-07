@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import process from 'node:process';
 
 export const SITE_URL = 'https://rafsanime.fajarrafsan.my.id/';
+export const ANIME_INDEX_PATH = 'daftar-anime';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const sitemapFile = resolve(root, 'public/sitemap.xml');
 const apiUrl = 'https://anistreasm-be.onrender.com/api/anime/all';
@@ -45,7 +46,7 @@ export function buildSitemap(response) {
     const slugs = new Set(bySlug.keys());
     if (!slugs.size) throw new Error('Daftar anime kosong; sitemap lama dipertahankan.');
     if (slugs.size >= 50000) throw new Error('Sitemap perlu dibagi sebelum melebihi batas 50.000 URL.');
-    const urls = [SITE_URL, ...[...slugs].sort().map(slug => `${SITE_URL}anime/detail/${slug}`)];
+    const urls = [SITE_URL, `${SITE_URL}${ANIME_INDEX_PATH}`, ...[...slugs].sort().map(slug => `${SITE_URL}anime/detail/${slug}`)];
     return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(url => `  <url><loc>${url}</loc></url>`).join('\n')}\n</urlset>\n`;
 }
 
@@ -119,6 +120,63 @@ export function createDetailPage(html, { slug, title }) {
     return createDetailShell(html).replace(/<title>[\s\S]*?<\/title>/, head);
 }
 
+// Indeks HTML statis berisi seluruh judul sebagai tautan biasa.
+//
+// Tautan antar halaman di aplikasi dirender React, jadi Googlebot baru
+// melihatnya setelah lewat antrean render yang bisa tertunda berminggu.
+// Satu halaman datar seperti ini membuat seluruh katalog dapat dirayapi
+// lewat perayapan tautan biasa, tanpa bergantung pada render JavaScript.
+// Sengaja tanpa bundel React: halaman ini harus utuh sebagai HTML mentah.
+export function createAnimeIndexPage(bySlug) {
+    const entries = [...bySlug.entries()]
+        .map(([slug, title]) => ({ slug, title: (title || slug.replace(/-/g, ' ')).trim() }))
+        .sort((a, b) => a.title.localeCompare(b.title, 'id'));
+
+    const url = `${SITE_URL}${ANIME_INDEX_PATH}`;
+    const title = `Daftar Anime A-Z (${entries.length} judul) | Rafsanime`;
+    const description = `Indeks lengkap ${entries.length} anime di Rafsanime, diurutkan menurut judul.`;
+
+    const items = entries
+        .map(({ slug, title: name }) =>
+            `      <li><a href="/anime/detail/${slug}">${escapeAttribute(name)}</a></li>`)
+        .join(String.fromCharCode(10));
+
+    return [
+        '<!doctype html>',
+        '<html lang="id">',
+        '<head>',
+        '  <meta charset="UTF-8" />',
+        '  <meta name="viewport" content="width=device-width, initial-scale=1.0" />',
+        `  <title>${escapeAttribute(title)}</title>`,
+        `  <meta name="description" content="${escapeAttribute(description)}" />`,
+        '  <meta name="robots" content="index, follow" />',
+        `  <link rel="canonical" href="${url}" />`,
+        '  <style>',
+        '    :root { color-scheme: dark; }',
+        '    body { margin: 0; padding: 2rem 1rem; background: #0a0a0f; color: #e4e4e7;',
+        '           font-family: system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.6; }',
+        '    main { max-width: 60rem; margin: 0 auto; }',
+        '    h1 { font-size: 1.5rem; margin: 0 0 .25rem; }',
+        '    p { color: #a1a1aa; margin: 0 0 2rem; }',
+        '    a { color: #f87171; }',
+        '    ul { columns: 18rem auto; column-gap: 2rem; list-style: none; padding: 0; margin: 0; }',
+        '    li { break-inside: avoid; padding: .3rem 0; }',
+        '  </style>',
+        '</head>',
+        '<body>',
+        '  <main>',
+        '    <h1>Daftar Anime A-Z</h1>',
+        `    <p>${entries.length} judul di <a href="/">Rafsanime</a>, diurutkan menurut judul.</p>`,
+        '    <ul>',
+        items,
+        '    </ul>',
+        '  </main>',
+        '</body>',
+        '</html>',
+        '',
+    ].join(String.fromCharCode(10));
+}
+
 async function main() {
     const build = process.argv.includes('--build');
     let xml;
@@ -138,6 +196,9 @@ async function main() {
         // Cangkang tetap ada untuk slug yang tidak dipra-render.
         await writeFile(resolve(root, 'dist/anime-detail.html'), createDetailShell(html));
         await writeFile(resolve(root, 'dist/sitemap.xml'), xml);
+
+        await writeFile(resolve(root, `dist/${ANIME_INDEX_PATH}.html`), createAnimeIndexPage(anime));
+        console.log(`Indeks A-Z ditulis: ${anime.size} judul.`);
 
         const detailDir = resolve(root, 'dist/anime/detail');
         await mkdir(detailDir, { recursive: true });

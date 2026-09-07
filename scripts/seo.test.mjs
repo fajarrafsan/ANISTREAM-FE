@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, writeFile, unlink, rmdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildSitemap, refreshSitemap, createDetailShell, createDetailPage, animeFromSitemap, isPrerenderableSlug, collectAnime, SITE_URL } from './seo.mjs';
+import { buildSitemap, refreshSitemap, createDetailShell, createDetailPage, createAnimeIndexPage, animeFromSitemap, isPrerenderableSlug, collectAnime, SITE_URL, ANIME_INDEX_PATH } from './seo.mjs';
 
 test('sitemap uses real IDs, deduplicates, and includes only public detail routes', () => {
     const xml = buildSitemap({ success: true, data: [{ animeList: [
@@ -12,7 +12,9 @@ test('sitemap uses real IDs, deduplicates, and includes only public detail route
         { title: 'Duplicate', animeId: 'one-piece' },
         { title: 'Unicode slug', animeId: 'ranma-%c2%bd-2024' },
     ] }] });
-    assert.equal((xml.match(/<loc>/g) || []).length, 4);
+    // Beranda + indeks A-Z + 3 slug unik.
+    assert.equal((xml.match(/<loc>/g) || []).length, 5);
+    assert(xml.includes(`<loc>${SITE_URL}${ANIME_INDEX_PATH}</loc>`));
     assert(xml.includes(`<loc>${SITE_URL}anime/detail/one-piece</loc>`));
     assert(xml.includes(`<loc>${SITE_URL}anime/detail/ranma-%C2%BD-2024</loc>`));
     assert(!xml.includes('/profile'));
@@ -123,4 +125,27 @@ test('collectAnime keeps the first title for a duplicated slug', () => {
     ] }] });
     assert.equal(anime.size, 1);
     assert.equal(anime.get('one-piece'), 'One Piece');
+});
+
+test('the A-Z index links every title as plain crawlable HTML', () => {
+    const html = createAnimeIndexPage(new Map([
+        ['one-piece', 'One Piece'],
+        ['naruto', 'Naruto'],
+        ['black-torch', ''],
+    ]));
+
+    assert(html.startsWith('<!doctype html>'));
+    assert(html.includes('<a href="/anime/detail/one-piece">One Piece</a>'));
+    assert(html.includes('<a href="/anime/detail/naruto">Naruto</a>'));
+    // Tanpa judul dari API, slug tetap jadi teks tautan yang terbaca.
+    assert(html.includes('<a href="/anime/detail/black-torch">black torch</a>'));
+    assert(html.includes(`<link rel="canonical" href="${SITE_URL}${ANIME_INDEX_PATH}" />`));
+    assert(html.includes('content="index, follow"'));
+
+    // Inti dari halaman ini: dapat dirayapi tanpa menjalankan JavaScript.
+    assert(!html.includes('<script'));
+
+    // Diurutkan menurut judul, bukan menurut slug.
+    const order = [...html.matchAll(/detail\/([a-z-]+)"/g)].map(m => m[1]);
+    assert.deepEqual(order, ['black-torch', 'naruto', 'one-piece']);
 });
