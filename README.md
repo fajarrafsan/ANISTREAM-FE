@@ -140,13 +140,11 @@ VITE_GOOGLE_CLIENT_ID=your_google_oauth_client_id
 
 ## SEO dan Google Search Console
 
-Domain utama: https://rafsanime.fajarrafsan.my.id/. Homepage memiliki judul dan deskripsi Rafsanime, canonical, metadata berbagi, serta structured data `WebSite` untuk identitas situs.
+Beranda menampilkan nama Rafsanime, favicon, tautan ke daftar A–Z, canonical, dan structured data `WebSite` di HTML awal. [Domain produksi Rafsanime](https://rafsanime.fajarrafsan.my.id/)
 
-- `public/robots.txt` menunjukkan lokasi sitemap. `pnpm seo:sitemap` memperbarui `public/sitemap.xml` dengan homepage dan seluruh ID dari API `/anime/all`, tanpa membuat slug dari judul. Build juga mencoba memperbaruinya otomatis; bila API gagal, sitemap tersimpan dipertahankan dengan peringatan. Setelah API pulih, jalankan ulang perintah tersebut dan deploy agar daftar terbaru tersedia.
-- Halaman `/anime/detail/:slug` dapat dibaca tanpa login. Judulnya memakai format `Judul Anime Subtitle Indonesia | Rafsanime`, dengan deskripsi dari sinopsis, canonical per anime, dan structured data `WebPage`. Tautan judul kartu homepage dapat dirayapi. Menonton, rating, komentar, serta fitur akun tetap mengikuti autentikasi yang ada.
-- `src/components/SiteMetadata.jsx` memperbarui metadata saat navigasi. Halaman akun, halaman error, dan konten lain yang memerlukan login memakai `noindex`; header Vercel juga menerapkannya pada route privat sebelum JavaScript berjalan. Error pemuatan anime tidak diindeks sebagai halaman detail.
-- `pnpm build` menghasilkan `dist/anime-detail.html`. Rewrite Vercel memakai shell ini untuk detail supaya HTML awal tidak salah menunjuk canonical homepage. Google tetap perlu merender JavaScript dan berhasil mengambil data API agar judul, sinopsis, dan metadata lengkap terbaca; ini belum merupakan server-side rendering.
-- Jika nama atau domain berubah, perbarui `index.html`, `SiteMetadata.jsx`, `robots.txt`, dan `sitemap.xml` bersama-sama. Tambahkan halaman ke sitemap hanya jika dapat dibaca tanpa login dan memang ingin ditampilkan di Google.
+- `pnpm seo:sitemap` memperbarui cadangan `public/sitemap.xml` dari API `/anime/all`. `pnpm build` menulis sitemap produksi ke `dist/sitemap.xml` dari API yang sama, dengan cadangan tersebut jika API sedang gagal. `public/robots.txt` menunjuk ke sitemap produksi.
+- Build menghasilkan halaman `/daftar-anime` dengan tautan HTML ke setiap judul. Untuk slug yang bisa disajikan dari file statis, detail anime menyediakan judul, deskripsi, canonical, dan structured data `WebPage` di HTML awal. React memuat sinopsis dan daftar episode, serta menangani slug lain melalui template detail.
+- Halaman yang membutuhkan akun memakai `noindex` dari respons awal. Detail yang tidak ditemukan juga mendapat `noindex` setelah diperiksa. Nama situs dan domain kanonis untuk generator serta metadata React ada di `src/utils/seo.mjs`.
 
 Setelah deploy produksi:
 

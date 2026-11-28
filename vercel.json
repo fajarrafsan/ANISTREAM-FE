@@ -23,6 +23,15 @@
           "value": "noindex, follow"
         }
       ]
+    },
+    {
+      "source": "/anime-detail",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
     }
   ],
   "rewrites": [
@@ -31,8 +40,12 @@
       "destination": "/anime-detail"
     },
     {
-      "source": "/(.*)",
-      "destination": "/index.html"
+      "source": "/:section(profile|search|catalog|schedule|batch|reset-password|403|unauthorized)",
+      "destination": "/app-shell"
+    },
+    {
+      "source": "/:section(batch|episode)/:id",
+      "destination": "/app-shell"
     }
   ]
 }

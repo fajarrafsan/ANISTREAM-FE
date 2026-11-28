@@ -2,144 +2,151 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import process from 'node:process';
+import { ANIME_INDEX_PATH, SITE_URL, createDetailMetadata, normalizeAnimeSlug } from '../src/utils/seo.mjs';
 
-export const SITE_URL = 'https://rafsanime.fajarrafsan.my.id/';
-export const ANIME_INDEX_PATH = 'daftar-anime';
+export { ANIME_INDEX_PATH, SITE_URL };
+
 const root = fileURLToPath(new URL('../', import.meta.url));
 const sitemapFile = resolve(root, 'public/sitemap.xml');
 const apiUrl = 'https://anistreasm-be.onrender.com/api/anime/all';
+const detailPrefix = SITE_URL + 'anime/detail/';
+const titleTag = /<title>[\s\S]*?<\/title>/;
+const previewMarkup = /<!-- seo-content -->[\s\S]*?<!-- \/seo-content -->/;
 
-function normalizeSlug(value) {
-    if (typeof value !== 'string' || !value) throw new Error('ID anime kosong.');
-    let decoded;
-    try {
-        decoded = decodeURIComponent(value);
-    } catch {
-        throw new Error('ID anime memiliki encoding URL yang rusak.');
-    }
-    const hasControlCharacter = [...decoded].some(character => character.codePointAt(0) <= 31);
-    if (decoded.trim() !== decoded || decoded === '.' || decoded === '..' || /[/\\?#]/.test(decoded) || hasControlCharacter) {
-        throw new Error('ID anime bukan satu segmen URL yang aman.');
-    }
-    return encodeURIComponent(decoded);
-}
-
-// Slug -> judul, dipakai sitemap sekaligus halaman detail pra-render.
 export function collectAnime(response) {
     if (response?.success !== true || !Array.isArray(response.data)) {
         throw new Error('Respons daftar anime tidak valid.');
     }
+
     const bySlug = new Map();
     for (const group of response.data) {
-        if (!Array.isArray(group.animeList)) throw new Error('Grup daftar anime tidak valid.');
+        if (!Array.isArray(group?.animeList)) throw new Error('Grup daftar anime tidak valid.');
         for (const anime of group.animeList) {
-            // Keep already encoded Unicode slugs canonical without double encoding.
-            const slug = normalizeSlug(anime.animeId);
-            if (!bySlug.has(slug)) bySlug.set(slug, typeof anime.title === 'string' ? anime.title.trim() : '');
+            const slug = normalizeAnimeSlug(anime?.animeId);
+            const title = typeof anime.title === 'string' ? anime.title.trim() : '';
+            if (!bySlug.get(slug)) bySlug.set(slug, title);
         }
     }
     return bySlug;
 }
 
+function sitemapFromAnime(anime) {
+    if (!anime.size) throw new Error('Daftar anime kosong; sitemap lama dipertahankan.');
+    if (anime.size + 2 > 50000) throw new Error('Sitemap perlu dibagi sebelum melebihi batas 50.000 URL.');
+    const urls = [SITE_URL, SITE_URL + ANIME_INDEX_PATH, ...[...anime.keys()].sort().map(slug => detailPrefix + slug)];
+    return [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+        ...urls.map(url => '  <url><loc>' + url + '</loc></url>'),
+        '</urlset>',
+        '',
+    ].join('\n');
+}
+
 export function buildSitemap(response) {
-    const bySlug = collectAnime(response);
-    const slugs = new Set(bySlug.keys());
-    if (!slugs.size) throw new Error('Daftar anime kosong; sitemap lama dipertahankan.');
-    if (slugs.size >= 50000) throw new Error('Sitemap perlu dibagi sebelum melebihi batas 50.000 URL.');
-    const urls = [SITE_URL, `${SITE_URL}${ANIME_INDEX_PATH}`, ...[...slugs].sort().map(slug => `${SITE_URL}anime/detail/${slug}`)];
-    return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(url => `  <url><loc>${url}</loc></url>`).join('\n')}\n</urlset>\n`;
+    return sitemapFromAnime(collectAnime(response));
+}
+
+async function loadRemoteSitemap(fetchImpl) {
+    const response = await fetchImpl(apiUrl, { signal: AbortSignal.timeout(30000) });
+    if (!response.ok) throw new Error('API daftar anime mengembalikan HTTP ' + response.status + '.');
+    const anime = collectAnime(await response.json());
+    return { xml: sitemapFromAnime(anime), anime };
 }
 
 export async function refreshSitemap({ fetchImpl = fetch, outputFile = sitemapFile } = {}) {
-    const response = await fetchImpl(apiUrl, { signal: AbortSignal.timeout(30000) });
-    if (!response.ok) throw new Error(`API daftar anime mengembalikan HTTP ${response.status}.`);
-    const payload = await response.json();
-    const xml = buildSitemap(payload);
-    // Never replace the last sitemap with an error body or an incomplete empty feed.
-    await writeFile(outputFile, xml, 'utf8');
-    return { xml, anime: collectAnime(payload) };
+    const result = await loadRemoteSitemap(fetchImpl);
+    await writeFile(outputFile, result.xml, 'utf8');
+    return result;
 }
 
-// Judul dari sitemap tersimpan tidak tersedia, jadi slug jadi sumbernya.
 export function animeFromSitemap(xml) {
-    const prefix = `${SITE_URL}anime/detail/`;
     const bySlug = new Map();
     for (const [, loc] of xml.matchAll(/<loc>([^<]+)<\/loc>/g)) {
-        if (loc.startsWith(prefix)) bySlug.set(loc.slice(prefix.length), '');
+        if (loc.startsWith(detailPrefix)) bySlug.set(normalizeAnimeSlug(loc.slice(detailPrefix.length)), '');
     }
     return bySlug;
 }
 
-export function createDetailShell(html) {
+function escapeHtml(value) {
+    return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function animeName(slug, title = '') {
+    return title.trim() || decodeURIComponent(slug).replace(/-/g, ' ');
+}
+
+function detailPreview(name, description) {
+    return [
+        '<main class="seo-preview">',
+        '  <h1>' + escapeHtml(name) + '</h1>',
+        description ? '  <p>' + escapeHtml(description) + '</p>' : '',
+        '  <nav aria-label="Jelajahi Rafsanime">',
+        '    <a href="/">Beranda Rafsanime</a>',
+        '    <a href="/' + ANIME_INDEX_PATH + '">Daftar anime A–Z</a>',
+        '  </nav>',
+        '</main>',
+    ].filter(Boolean).join('\n    ');
+}
+
+function routeShell(html, pageTitle, content) {
+    if (!previewMarkup.test(html)) throw new Error('Penanda konten SEO tidak ditemukan pada index.html.');
     return html
-        .replace(/<title>[\s\S]*?<\/title>/, '<title>Detail Anime | Rafsanime</title>')
+        .replace(previewMarkup, () => content)
+        .replace(titleTag, () => '<title>' + pageTitle + '</title>')
         .replace(/\s*<link\b[^>]*rel="canonical"[^>]*>/g, '')
         .replace(/\s*<script\b[^>]*id="website-structured-data"[^>]*>[\s\S]*?<\/script>/g, '')
         .replace(/\s*<meta\b[^>]*(?:name|property)="(?:description|og:title|og:description|og:url|twitter:title|twitter:description)"[^>]*>/g, '');
 }
 
-// Hanya slug ASCII sederhana yang dipra-render. Slug ber-encoding persen
-// memetakan ke nama berkas yang penanganannya berbeda antar host, dan salah
-// nama berarti halaman tidak tersaji sama sekali; sisanya jatuh ke cangkang.
-export const isPrerenderableSlug = (slug) => /^[a-z0-9][a-z0-9-]*$/i.test(slug);
-
-const escapeAttribute = (value) => value
-    .replace(/&/g, '&amp;')
-    .replace(/"/g, '&quot;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-
-// Satu berkas per anime dengan judul, deskripsi dan canonical sendiri.
-// Tanpa ini semua 760 halaman detail dirayapi dengan judul identik, dan
-// Google memperlakukan halaman berjudul duplikat sebagai tidak layak indeks.
-export function createDetailPage(html, { slug, title }) {
-    const name = escapeAttribute((title || slug.replace(/-/g, ' ')).trim());
-    const url = `${SITE_URL}anime/detail/${slug}`;
-    const pageTitle = `${name} Sub Indo — Nonton & Download | Rafsanime`;
-    const description = `Nonton ${name} subtitle Indonesia di Rafsanime. Lihat sinopsis, daftar episode, skor, dan tautan unduhan batch.`;
-
-    const head = [
-        `<title>${pageTitle}</title>`,
-        `<meta name="description" content="${description}" />`,
-        `<link rel="canonical" href="${url}" />`,
-        `<meta property="og:title" content="${pageTitle}" />`,
-        `<meta property="og:description" content="${description}" />`,
-        `<meta property="og:url" content="${url}" />`,
-        `<meta name="twitter:title" content="${pageTitle}" />`,
-        `<meta name="twitter:description" content="${description}" />`,
-        `<script type="application/ld+json">${JSON.stringify({
-            '@context': 'https://schema.org',
-            '@type': 'TVSeries',
-            name,
-            url,
-            inLanguage: 'id-ID',
-        })}</script>`,
-    ].join(`
-  `);
-
-    return createDetailShell(html).replace(/<title>[\s\S]*?<\/title>/, head);
+// Fallback untuk slug detail yang masih perlu dimuat dari API di browser.
+export function createDetailShell(html) {
+    return routeShell(html, 'Detail Anime | Rafsanime', detailPreview('Detail anime', ''));
 }
 
-// Indeks HTML statis berisi seluruh judul sebagai tautan biasa.
-//
-// Tautan antar halaman di aplikasi dirender React, jadi Googlebot baru
-// melihatnya setelah lewat antrean render yang bisa tertunda berminggu.
-// Satu halaman datar seperti ini membuat seluruh katalog dapat dirayapi
-// lewat perayapan tautan biasa, tanpa bergantung pada render JavaScript.
-// Sengaja tanpa bundel React: halaman ini harus utuh sebagai HTML mentah.
+export function createAppShell(html) {
+    return routeShell(html, 'Rafsanime', '')
+        .replace('<meta name="robots" content="index, follow" />', '<meta name="robots" content="noindex, follow" />');
+}
+
+export function isPrerenderableSlug(slug) {
+    return /^[a-z0-9][a-z0-9-]{0,249}$/i.test(slug) && !/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(slug);
+}
+
+export function createDetailPage(html, { slug, title }) {
+    const name = animeName(slug, title);
+    const metadata = createDetailMetadata(slug, name);
+    const pageTitle = escapeHtml(metadata.title);
+    const description = escapeHtml(metadata.description);
+    const url = escapeHtml(metadata.url);
+    const data = JSON.stringify(metadata.structuredData).replace(/</g, '\\u003c');
+
+    const head = [
+        '<title>' + pageTitle + '</title>',
+        '<meta name="description" content="' + description + '" />',
+        '<link rel="canonical" href="' + url + '" />',
+        '<meta property="og:title" content="' + pageTitle + '" />',
+        '<meta property="og:description" content="' + description + '" />',
+        '<meta property="og:url" content="' + url + '" />',
+        '<meta name="twitter:title" content="' + pageTitle + '" />',
+        '<meta name="twitter:description" content="' + description + '" />',
+        '<script id="anime-structured-data" type="application/ld+json" data-seo-static>' + data + '</script>',
+    ].join('\n  ');
+
+    return routeShell(html, 'Detail Anime | Rafsanime', detailPreview(name, metadata.description))
+        .replace(titleTag, () => head);
+}
+
 export function createAnimeIndexPage(bySlug) {
     const entries = [...bySlug.entries()]
-        .map(([slug, title]) => ({ slug, title: (title || slug.replace(/-/g, ' ')).trim() }))
+        .map(([slug, title]) => ({ slug, title: animeName(slug, title) }))
         .sort((a, b) => a.title.localeCompare(b.title, 'id'));
 
-    const url = `${SITE_URL}${ANIME_INDEX_PATH}`;
-    const title = `Daftar Anime A-Z (${entries.length} judul) | Rafsanime`;
-    const description = `Indeks lengkap ${entries.length} anime di Rafsanime, diurutkan menurut judul.`;
-
-    const items = entries
-        .map(({ slug, title: name }) =>
-            `      <li><a href="/anime/detail/${slug}">${escapeAttribute(name)}</a></li>`)
-        .join(String.fromCharCode(10));
+    const url = SITE_URL + ANIME_INDEX_PATH;
+    const title = 'Daftar Anime A–Z (' + entries.length + ' judul) | Rafsanime';
+    const description = 'Indeks lengkap ' + entries.length + ' anime di Rafsanime, diurutkan menurut judul.';
+    const items = entries.map(({ slug, title: name }) =>
+        '      <li><a href="/anime/detail/' + escapeHtml(slug) + '">' + escapeHtml(name) + '</a></li>');
 
     return [
         '<!doctype html>',
@@ -147,10 +154,12 @@ export function createAnimeIndexPage(bySlug) {
         '<head>',
         '  <meta charset="UTF-8" />',
         '  <meta name="viewport" content="width=device-width, initial-scale=1.0" />',
-        `  <title>${escapeAttribute(title)}</title>`,
-        `  <meta name="description" content="${escapeAttribute(description)}" />`,
+        '  <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png" />',
+        '  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />',
+        '  <title>' + escapeHtml(title) + '</title>',
+        '  <meta name="description" content="' + escapeHtml(description) + '" />',
         '  <meta name="robots" content="index, follow" />',
-        `  <link rel="canonical" href="${url}" />`,
+        '  <link rel="canonical" href="' + url + '" />',
         '  <style>',
         '    :root { color-scheme: dark; }',
         '    body { margin: 0; padding: 2rem 1rem; background: #0a0a0f; color: #e4e4e7;',
@@ -160,59 +169,64 @@ export function createAnimeIndexPage(bySlug) {
         '    p { color: #a1a1aa; margin: 0 0 2rem; }',
         '    a { color: #f87171; }',
         '    ul { columns: 18rem auto; column-gap: 2rem; list-style: none; padding: 0; margin: 0; }',
-        '    li { break-inside: avoid; padding: .3rem 0; }',
+        '    li { break-inside: avoid; padding: .3rem 0; overflow-wrap: anywhere; }',
         '  </style>',
         '</head>',
         '<body>',
         '  <main>',
-        '    <h1>Daftar Anime A-Z</h1>',
-        `    <p>${entries.length} judul di <a href="/">Rafsanime</a>, diurutkan menurut judul.</p>`,
+        '    <h1>Daftar Anime A–Z</h1>',
+        '    <p>' + entries.length + ' judul di <a href="/">Rafsanime</a>, diurutkan menurut judul.</p>',
         '    <ul>',
-        items,
+        ...items,
         '    </ul>',
         '  </main>',
         '</body>',
         '</html>',
         '',
-    ].join(String.fromCharCode(10));
+    ].join('\n');
+}
+
+async function buildSeo() {
+    let source;
+    try {
+        source = await loadRemoteSitemap(fetch);
+    } catch (error) {
+        const xml = await readFile(sitemapFile, 'utf8');
+        const anime = animeFromSitemap(xml);
+        if (!xml.includes('<loc>' + SITE_URL + '</loc>') || !xml.includes('</urlset>') || !anime.size) throw error;
+        source = { xml: sitemapFromAnime(anime), anime };
+        console.warn('[SEO] ' + error.message + ' Build menggunakan sitemap tersimpan.');
+    }
+
+    const { xml, anime } = source;
+    const html = await readFile(resolve(root, 'dist/index.html'), 'utf8');
+    const detailDir = resolve(root, 'dist/anime/detail');
+    await mkdir(detailDir, { recursive: true });
+    await Promise.all([
+        writeFile(resolve(root, 'dist/app-shell.html'), createAppShell(html)),
+        writeFile(resolve(root, 'dist/anime-detail.html'), createDetailShell(html)),
+        writeFile(resolve(root, 'dist/sitemap.xml'), xml),
+        writeFile(resolve(root, 'dist', ANIME_INDEX_PATH + '.html'), createAnimeIndexPage(anime)),
+    ]);
+
+    let written = 0;
+    for (const [slug, title] of anime) {
+        if (!isPrerenderableSlug(slug)) continue;
+        await writeFile(resolve(detailDir, slug + '.html'), createDetailPage(html, { slug, title }));
+        written += 1;
+    }
+    console.log('Sitemap: ' + (anime.size + 2) + ' URL publik. Detail pra-render: ' + written + '. Detail dinamis: ' + (anime.size - written) + '.');
 }
 
 async function main() {
-    const build = process.argv.includes('--build');
-    let xml;
-    let anime;
-    try {
-        ({ xml, anime } = await refreshSitemap());
-        console.log(`Sitemap diperbarui: ${(xml.match(/<loc>/g) || []).length} URL publik.`);
-    } catch (error) {
-        if (!build) throw error;
-        xml = await readFile(sitemapFile, 'utf8');
-        anime = animeFromSitemap(xml);
-        if (!xml.includes(`<loc>${SITE_URL}</loc>`) || !xml.includes('</urlset>')) throw error;
-        console.warn(`[SEO] ${error.message} Build menggunakan sitemap tersimpan. Jalankan pnpm seo:sitemap setelah API pulih dan deploy ulang.`);
-    }
-    if (build) {
-        const html = await readFile(resolve(root, 'dist/index.html'), 'utf8');
-        // Cangkang tetap ada untuk slug yang tidak dipra-render.
-        await writeFile(resolve(root, 'dist/anime-detail.html'), createDetailShell(html));
-        await writeFile(resolve(root, 'dist/sitemap.xml'), xml);
-
-        await writeFile(resolve(root, `dist/${ANIME_INDEX_PATH}.html`), createAnimeIndexPage(anime));
-        console.log(`Indeks A-Z ditulis: ${anime.size} judul.`);
-
-        const detailDir = resolve(root, 'dist/anime/detail');
-        await mkdir(detailDir, { recursive: true });
-        let written = 0;
-        let skipped = 0;
-        for (const [slug, title] of anime) {
-            if (!isPrerenderableSlug(slug)) { skipped += 1; continue; }
-            await writeFile(resolve(detailDir, `${slug}.html`), createDetailPage(html, { slug, title }));
-            written += 1;
-        }
-        console.log(`Halaman detail pra-render: ${written} ditulis${skipped ? `, ${skipped} memakai cangkang` : ''}.`);
+    if (process.argv.includes('--build')) {
+        await buildSeo();
+    } else {
+        const { anime } = await refreshSitemap();
+        console.log('Sitemap diperbarui: ' + (anime.size + 2) + ' URL publik.');
     }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-    main().catch(error => { console.error(`[SEO] ${error.message}`); process.exitCode = 1; });
+    main().catch(error => { console.error('[SEO] ' + error.message); process.exitCode = 1; });
 }

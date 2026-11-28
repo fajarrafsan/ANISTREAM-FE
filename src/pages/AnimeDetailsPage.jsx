@@ -24,11 +24,11 @@ export default function AnimeDetailsPage() {
     const [activeTab, setActiveTab] = useState('characters');
     const [activeRange, setActiveRange] = useState('1-50');
 
-    const { anime, loading, error } = useAnimeDetail();
+    const { anime, loading, error, notFound } = useAnimeDetail();
     const animeId = getAnimeId(anime);
     const { isLoggedIn } = useAuth();
     const commentsApi = useComments(isLoggedIn ? animeId : null);
-    const metadata = <SiteMetadata anime={anime} loading={loading} error={error} />;
+    const metadata = <SiteMetadata anime={anime} loading={loading} error={error} notFound={notFound} />;
 
     useEffect(() => {
         window.scrollTo({ top: 0, behavior: 'instant' });

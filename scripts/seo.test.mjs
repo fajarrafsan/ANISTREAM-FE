@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, writeFile, unlink, rmdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildSitemap, refreshSitemap, createDetailShell, createDetailPage, createAnimeIndexPage, animeFromSitemap, isPrerenderableSlug, collectAnime, SITE_URL, ANIME_INDEX_PATH } from './seo.mjs';
+import { buildSitemap, refreshSitemap, createAppShell, createDetailShell, createDetailPage, createAnimeIndexPage, animeFromSitemap, isPrerenderableSlug, collectAnime, SITE_URL, ANIME_INDEX_PATH } from './seo.mjs';
+import { createDetailMetadata, getDetailSlug, HOME_DESCRIPTION, HOME_TITLE, WEBSITE_STRUCTURED_DATA } from '../src/utils/seo.mjs';
 
 test('sitemap uses real IDs, deduplicates, and includes only public detail routes', () => {
     const xml = buildSitemap({ success: true, data: [{ animeList: [
@@ -53,6 +54,18 @@ test('detail HTML keeps the app renderable without claiming the homepage canonic
     assert(!shell.includes('rel="canonical"'));
     assert(!shell.includes('website-structured-data'));
     assert(!shell.includes('property="og:url"'));
+    assert(shell.includes('<h1>Detail anime</h1>'));
+    assert(!shell.includes('<h1>Rafsanime</h1>'));
+});
+
+test('private SPA fallback starts noindex without homepage content', async () => {
+    const index = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+    const shell = createAppShell(index);
+    assert(shell.includes('content="noindex, follow"'));
+    assert(shell.includes('src="/src/main.jsx"'));
+    assert(!shell.includes('rel="canonical"'));
+    assert(!shell.includes('<h1>'));
+    assert(!shell.includes('website-structured-data'));
 });
 
 test('primary SEO signals use the Rafsanime domain and preserve the old-domain redirect', async () => {
@@ -66,6 +79,18 @@ test('primary SEO signals use the Rafsanime domain and preserve the old-domain r
     ]);
     const vercel = JSON.parse(vercelSource);
 
+    assert(index.includes('<title>' + HOME_TITLE + '</title>'));
+    assert(index.includes('name="description" content="' + HOME_DESCRIPTION + '"'));
+    assert(index.includes('<h1>Rafsanime</h1>'));
+    assert(index.includes('<a href="/daftar-anime">'));
+    const [, website] = index.match(/<script id="website-structured-data"[^>]*>([\s\S]*?)<\/script>/);
+    assert.deepEqual(JSON.parse(website), WEBSITE_STRUCTURED_DATA);
+    assert(index.includes('sizes="96x96" href="/favicon-96x96.png"'));
+    const favicon = await readFile(new URL('../public/favicon-96x96.png', import.meta.url));
+    assert.equal(favicon.readUInt32BE(16), 96);
+    assert.equal(favicon.readUInt32BE(20), 96);
+    assert(vercel.rewrites.some(({ destination }) => destination === '/app-shell'));
+    assert(!vercel.rewrites.some(({ source }) => source === '/(.*)'));
     assert(index.includes(`<link rel="canonical" href="${SITE_URL}" />`));
     assert(robots.includes(`Sitemap: ${SITE_URL}sitemap.xml`));
     assert(sitemap.includes(`<loc>${SITE_URL}</loc>`));
@@ -83,19 +108,40 @@ test('each prerendered detail page carries its own title, description and canoni
     const one = createDetailPage(index, { slug: 'one-piece', title: 'One Piece' });
     const two = createDetailPage(index, { slug: 'naruto', title: 'Naruto' });
 
-    assert(one.includes('<title>One Piece Sub Indo'));
+    assert(one.includes('<title>One Piece Subtitle Indonesia | Rafsanime</title>'));
+    assert(one.includes('<h1>One Piece</h1>'));
+    assert(one.includes('<a href="/daftar-anime">'));
     assert(one.includes(`<link rel="canonical" href="${SITE_URL}anime/detail/one-piece" />`));
-    assert(one.includes('name="description" content="Nonton One Piece'));
-    assert(one.includes(`"@type":"TVSeries"`));
+    assert(one.includes('name="description" content="Sinopsis, daftar episode, dan informasi One Piece di Rafsanime."'));
+    const [, schema] = one.match(/<script id="anime-structured-data"[^>]*>([\s\S]*?)<\/script>/);
+    assert.deepEqual(JSON.parse(schema), createDetailMetadata('one-piece', 'One Piece').structuredData);
     // Judul duplikat adalah cacat yang diperbaiki ini, jadi dijaga eksplisit.
     assert.notEqual(one.match(/<title>[^<]*<\/title>/)[0], two.match(/<title>[^<]*<\/title>/)[0]);
     assert(!one.includes('Detail Anime | Rafsanime'));
     assert(one.includes('src="/src/main.jsx"'));
 
     // Tanpa judul dari API, slug tetap menghasilkan judul yang terbaca.
-    assert(createDetailPage(index, { slug: 'black-torch', title: '' }).includes('<title>black torch Sub Indo'));
+    assert(createDetailPage(index, { slug: 'black-torch', title: '' }).includes('<title>black torch Subtitle Indonesia'));
     // Kutip di judul tidak boleh memutus atribut meta.
     assert(createDetailPage(index, { slug: 'x', title: 'A "B" & C' }).includes('&quot;B&quot; &amp; C'));
+});
+
+test('detail title and JSON-LD preserve special characters safely', async () => {
+    const index = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+    const title = 'A $& B </script> C';
+    const html = createDetailPage(index, { slug: 'special-title', title });
+    const [, schema] = html.match(/<script id="anime-structured-data"[^>]*>([\s\S]*?)<\/script>/);
+    assert.equal(JSON.parse(schema).mainEntity.name, title);
+    assert(html.includes('<h1>A $&amp; B &lt;/script&gt; C</h1>'));
+    assert.equal((html.match(/<title>/g) ?? []).length, 1);
+});
+
+test('detail URL normalizes encoding and rejects malformed path segments', () => {
+    assert.equal(getDetailSlug('/anime/detail/ranma-%c2%bd-2024/'), 'ranma-%C2%BD-2024');
+    assert.equal(createDetailMetadata('ranma-½-2024', 'Ranma ½').url, SITE_URL + 'anime/detail/ranma-%C2%BD-2024');
+    for (const pathname of ['/anime/detail/a%2Fb', '/anime/detail/%', '/anime/detail/a/b', '/catalog']) {
+        assert.equal(getDetailSlug(pathname), null);
+    }
 });
 
 test('only filesystem-safe slugs are prerendered, the rest keep the shell', () => {

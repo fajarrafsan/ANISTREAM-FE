@@ -1,0 +1,21 @@
+.seo-preview {
+    width: min(100% - 1.5rem, 48rem);
+    margin: clamp(2rem, 10vw, 6rem) auto;
+    color: #18171a;
+}
+
+.seo-preview h1 {
+    font: 700 clamp(2rem, 6vw, 3.75rem)/1.12 var(--font-display, system-ui);
+    letter-spacing: -.035em;
+    overflow-wrap: anywhere;
+}
+
+.seo-preview p { max-width: 48ch; margin-block: .8rem 1.1rem; }
+.seo-preview nav { display: flex; flex-wrap: wrap; gap: .6rem 1.2rem; }
+.seo-preview a { color: #9e2148; text-decoration: underline; text-underline-offset: .17em; }
+
+@media (prefers-color-scheme: dark) {
+    body:has(.seo-preview) { background: #121214; }
+    .seo-preview { color: #f6f4f5; }
+    .seo-preview a { color: #ff9ab3; }
+}
