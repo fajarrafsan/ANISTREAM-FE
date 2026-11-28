@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, writeFile, unlink, rmdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildSitemap, refreshSitemap, createAppShell, createDetailShell, createDetailPage, createAnimeIndexPage, animeFromSitemap, isPrerenderableSlug, collectAnime, SITE_URL, ANIME_INDEX_PATH } from './seo.mjs';
+import { buildSitemap, refreshSitemap, createAppShell, createDetailShell, createDetailPage, createAnimeIndexPage, createTextSitemap, animeFromSitemap, isPrerenderableSlug, collectAnime, SITE_URL, ANIME_INDEX_PATH } from './seo.mjs';
 import { createDetailMetadata, getDetailSlug, HOME_DESCRIPTION, HOME_TITLE, WEBSITE_STRUCTURED_DATA } from '../src/utils/seo.mjs';
 
 test('sitemap uses real IDs, deduplicates, and includes only public detail routes', () => {
@@ -43,6 +43,16 @@ test('upstream 403, empty feed, and malformed response preserve the saved sitema
         await unlink(outputFile);
         await rmdir(dir);
     }
+});
+
+test('the text fallback lists the same canonical URLs as XML', () => {
+    const response = { success: true, data: [{ animeList: [
+        { title: 'Ranma ½', animeId: 'ranma-%c2%bd-2024' },
+        { title: 'One Piece', animeId: 'one-piece' },
+        { title: 'Duplicate', animeId: 'one-piece' },
+    ] }] };
+    const locations = [...buildSitemap(response).matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
+    assert.equal(createTextSitemap(collectAnime(response)), locations.join('\n') + '\n');
 });
 
 test('detail HTML keeps the app renderable without claiming the homepage canonical', async () => {

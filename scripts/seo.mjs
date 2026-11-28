@@ -30,14 +30,21 @@ export function collectAnime(response) {
     return bySlug;
 }
 
-function sitemapFromAnime(anime) {
+function sitemapUrls(anime) {
     if (!anime.size) throw new Error('Daftar anime kosong; sitemap lama dipertahankan.');
     if (anime.size + 2 > 50000) throw new Error('Sitemap perlu dibagi sebelum melebihi batas 50.000 URL.');
-    const urls = [SITE_URL, SITE_URL + ANIME_INDEX_PATH, ...[...anime.keys()].sort().map(slug => detailPrefix + slug)];
+    return [SITE_URL, SITE_URL + ANIME_INDEX_PATH, ...[...anime.keys()].sort().map(slug => detailPrefix + slug)];
+}
+
+export function createTextSitemap(anime) {
+    return sitemapUrls(anime).join('\n') + '\n';
+}
+
+function sitemapFromAnime(anime) {
     return [
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-        ...urls.map(url => '  <url><loc>' + url + '</loc></url>'),
+        ...sitemapUrls(anime).map(url => '  <url><loc>' + url + '</loc></url>'),
         '</urlset>',
         '',
     ].join('\n');
@@ -206,6 +213,7 @@ async function buildSeo() {
         writeFile(resolve(root, 'dist/app-shell.html'), createAppShell(html)),
         writeFile(resolve(root, 'dist/anime-detail.html'), createDetailShell(html)),
         writeFile(resolve(root, 'dist/sitemap.xml'), xml),
+        writeFile(resolve(root, 'dist/sitemap.txt'), createTextSitemap(anime)),
         writeFile(resolve(root, 'dist', ANIME_INDEX_PATH + '.html'), createAnimeIndexPage(anime)),
     ]);
 
