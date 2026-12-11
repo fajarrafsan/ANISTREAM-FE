@@ -3,9 +3,12 @@ import { useParams } from 'react-router-dom';
 import { api } from '../api/axios';
 import { getAnimeTitle } from '../utils/animeDetailUtils';
 
+const pending = { anime: null, loading: true, error: null, notFound: false };
+
 export default function useAnimeDetail() {
     const { slug } = useParams();
-    const [result, setResult] = useState({ slug: null, anime: null, loading: true, error: null, notFound: false });
+    const [result, setResult] = useState({ slug: null, ...pending });
+    const [request, setRequest] = useState(0);
 
     useEffect(() => {
         if (!slug) return;
@@ -16,25 +19,32 @@ export default function useAnimeDetail() {
                 const response = await api.get(`/anime/detail/${encodeURIComponent(slug)}`, {
                     signal: controller.signal,
                 });
-                const anime = response.data?.data;
                 if (controller.signal.aborted) return;
+                const anime = response.data?.data;
                 const title = getAnimeTitle(anime, '');
                 if (typeof title !== 'string' || !title.trim()) {
-                    setResult({ slug, anime: null, loading: false, error: 'Data anime tidak tersedia.', notFound: true });
+                    setResult({ slug, anime: null, loading: false, error: "Anime ini tidak ditemukan.", notFound: true });
                     return;
                 }
                 setResult({ slug, anime, loading: false, error: null, notFound: false });
             } catch (error) {
                 if (controller.signal.aborted) return;
-                setResult({ slug, anime: null, loading: false, notFound: error.response?.status === 404,
-                    error: error.response?.data?.message || error.message || 'Terjadi kesalahan' });
+                const notFound = error.response?.status === 404;
+                setResult({ slug, anime: null, loading: false, notFound,
+                    error: notFound ? "Anime ini tidak ditemukan." : "Ada gangguan saat memuat detail anime." });
             }
         };
 
         fetchData();
         return () => controller.abort();
-    }, [slug]); 
+    }, [slug, request]);
+
+    function retry() {
+        setResult({ slug, ...pending });
+        setRequest((current) => current + 1);
+    }
 
     // Do not expose the previous title/content while another slug is loading.
-    return result.slug === slug ? result : { anime: null, loading: true, error: null, notFound: false };
+    const current = result.slug === slug ? result : pending;
+    return { ...current, retry };
 }

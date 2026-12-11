@@ -6,15 +6,21 @@ export default function useWatchHistory() {
     const { isLoggedIn } = useAuth();
     const [history, setHistory] = useState([]);
     const [historyLoading, setHistoryLoading] = useState(false);
+    const [historyReady, setHistoryReady] = useState(false);
     const [continueWatching, setContinueWatching] = useState([]);
     const [continueLoading, setContinueLoading] = useState(false);
 
     const fetchHistory = useCallback(async () => {
-        if (!isLoggedIn) return;
+        if (!isLoggedIn) {
+            setHistoryReady(false);
+            return;
+        }
         setHistoryLoading(true);
+        setHistoryReady(false);
         try {
             const res = await api.get("/anime/watch-history");
             setHistory(res.data.data ?? []);
+            setHistoryReady(true);
         } catch (error) {
             console.warn("[useWatchHistory] Gagal ambil watch history:", error.message);
         } finally {
@@ -54,8 +60,14 @@ export default function useWatchHistory() {
             });
             // Update local state langsung agar responsif di UI
             setHistory(prev => {
+                const previous = prev.find(h => h.episodeId === episodeId);
                 const filtered = prev.filter(h => h.episodeId !== episodeId);
-                return [{ animeId, episodeId, title, episodeTitle, poster, progressSeconds, durationSeconds, watchedAt: new Date() }, ...filtered].slice(0, 20);
+                return [{
+                    ...previous, animeId, episodeId, title, episodeTitle, poster,
+                    progressSeconds: progressSeconds ?? previous?.progressSeconds,
+                    durationSeconds: durationSeconds ?? previous?.durationSeconds,
+                    watchedAt: new Date(),
+                }, ...filtered].slice(0, 20);
             });
         } catch (error) {
             console.warn("[useWatchHistory] Gagal simpan watch history:", error.message);
@@ -81,7 +93,7 @@ export default function useWatchHistory() {
     }, []);
 
     return {
-        history, historyLoading, saveHistory, deleteOne, deleteAll, fetchHistory,
+        history, historyLoading, historyReady, saveHistory, deleteOne, deleteAll, fetchHistory,
         continueWatching, continueLoading, fetchContinueWatching,
     };
 }

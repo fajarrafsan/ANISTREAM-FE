@@ -1,93 +1,71 @@
-import { useTheme } from "../../../context/ThemeContext";
-import TabButton from "./TabButton";
+import { useId } from "react";
 import CharactersTab from "./CharactersTab";
 import RelationsTab from "./RelationsTab";
 import CommentsTab from "../comments/CommentsTab";
+import "./detail-extras.css";
 
 const tabs = [
-    {
-        id: "characters",
-        shortLabel: "Karakter",
-        fullLabel: "Characters & Seiyuu",
-        icon: "fa-users"
-    },
-    {
-        id: "relations",
-        shortLabel: "Relasi",
-        fullLabel: "Karya Terkait",
-        icon: "fa-diagram-project"
-    },
-    {
-        id: "comments",
-        shortLabel: "Komentar",
-        fullLabel: "Diskusi & Ulasan",
-        icon: "fa-comments"
-    },
+    { id: "characters", label: "Karakter" },
+    { id: "relations", label: "Relasi" },
+    { id: "comments", label: "Komentar" },
 ];
 
 export default function TabsSection({ anime, activeTab, onTabChange, commentsApi }) {
-    const { theme } = useTheme();
-    const isDark = theme === "dark";
+    const baseId = useId();
+    const currentTab = tabs.some((tab) => tab.id === activeTab) ? activeTab : tabs[0].id;
+    const animeKey = anime?.animeId ?? anime?.id;
+
+    function handleTabKeys(event, index) {
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        let next;
+        switch (event.key) {
+            case "ArrowLeft": next = (index - 1 + tabs.length) % tabs.length; break;
+            case "ArrowRight": next = (index + 1) % tabs.length; break;
+            case "Home": next = 0; break;
+            case "End": next = tabs.length - 1; break;
+            default: return;
+        }
+
+        event.preventDefault();
+        onTabChange(tabs[next].id);
+        event.currentTarget.parentElement.children[next]?.focus();
+    }
 
     return (
-        <div className="space-y-4 pt-4">
-            <div
-                className={`rounded-2xl grid grid-cols-3 sm:flex sm:items-center sm:justify-start gap-1 sm:gap-1.5 p-1 sm:p-1.5 w-full sm:w-fit border select-none backdrop-blur-xl transition-all ${isDark
-                    ? "bg-[#0b0406]/90 border-white/5 shadow-xl"
-                    : "bg-white/90 border-slate-200 shadow-sm"
-                    }`}
-            >
-                {tabs.map((tab) => {
-                    const active = activeTab === tab.id;
-                    const isComments = tab.id === "comments";
-
-                    return (
-                        <TabButton
-                            key={tab.id}
-                            active={active}
-                            onClick={() => onTabChange(tab.id)}
-                        >
-                            <span className="flex items-center justify-center gap-1 sm:gap-1.5">
-                                <i className={`fa-solid ${tab.icon} text-[9px] sm:text-[11px] ${active ? "text-white" : isDark ? "text-slate-400" : "text-slate-500"}`} />
-                                <span className="inline sm:hidden">{tab.shortLabel}</span>
-                                <span className="hidden sm:inline">{tab.fullLabel}</span>
-
-                                {isComments && (
-                                    <span
-                                        className={`inline-flex items-center justify-center rounded-full min-w-[14px] sm:min-w-[16px] px-1 py-0.5 text-[7px] sm:text-[9px] leading-none font-black ${active
-                                            ? "bg-white/20 text-white"
-                                            : isDark
-                                                ? "bg-white/[0.08] text-slate-300"
-                                                : "bg-slate-200 text-slate-600"
-                                            }`}
-                                    >
-                                        {commentsApi.loading ? (
-                                            <span className="inline-block w-1.5 h-1.5 rounded-full bg-current animate-pulse" />
-                                        ) : (
-                                            commentsApi.total
-                                        )}
-                                    </span>
-                                )}
-                            </span>
-                        </TabButton>
-                    );
-                })}
+        <section className="detail-extras" aria-label="Informasi tambahan anime">
+            <div className="detail-extras-tabs" role="tablist" aria-label="Informasi tambahan">
+                {tabs.map(({ id, label }, index) => (
+                    <button
+                        key={id}
+                        type="button"
+                        role="tab"
+                        id={`${baseId}-${id}`}
+                        aria-selected={currentTab === id}
+                        aria-controls={`${baseId}-${id}-panel`}
+                        tabIndex={currentTab === id ? 0 : -1}
+                        onClick={() => onTabChange(id)}
+                        onKeyDown={(event) => handleTabKeys(event, index)}
+                    >
+                        {label}
+                    </button>
+                ))}
             </div>
 
-            {activeTab === "characters" && (
-                <CharactersTab characters={anime?.characters ?? []} />
-            )}
-
-            {activeTab === "relations" && (
-                <RelationsTab
-                    relations={anime?.relations ?? []}
-                    tags={anime?.tags ?? []}
-                />
-            )}
-
-            {activeTab === "comments" && (
-                <CommentsTab commentsApi={commentsApi} />
-            )}
-        </div>
+            {tabs.map(({ id }) => (
+                <div
+                    key={id}
+                    className="detail-extras-panel"
+                    id={`${baseId}-${id}-panel`}
+                    role="tabpanel"
+                    aria-labelledby={`${baseId}-${id}`}
+                    hidden={currentTab !== id}
+                    tabIndex={currentTab === id ? 0 : undefined}
+                >
+                    {currentTab === id && id === "characters" && <CharactersTab key={animeKey} characters={anime?.characters ?? []} />}
+                    {currentTab === id && id === "relations" && <RelationsTab key={animeKey} relations={anime?.relations ?? []} tags={anime?.tags ?? []} />}
+                    {currentTab === id && id === "comments" && <CommentsTab commentsApi={commentsApi} detail />}
+                </div>
+            ))}
+        </section>
     );
 }

@@ -1,39 +1,35 @@
-// src/hooks/useSearchHistory.js
 import { useCallback, useState, useEffect } from "react";
 import { api } from "../api/axios";
 import { useAuth } from "../context/AuthContext";
 
 export default function useSearchHistory() {
-    const { isLoggedIn } = useAuth();
+    const { isLoggedIn, isLoading: authLoading } = useAuth();
     const [history, setHistory] = useState([]);
-    const [historyLoading, setHistoryLoading] = useState(false);
-
-    // Fetch history saat user login
-    const fetchHistory = useCallback(async () => {
-        if (!isLoggedIn) return;
-        setHistoryLoading(true);
-        try {
-            const res = await api.get("/search-history");
-            setHistory(res.data.data ?? []);
-        } catch (error) {
-            console.warn("[useSearchHistory] Gagal ambil history:", error.message);
-        } finally {
-            setHistoryLoading(false);
-        }
-    }, [isLoggedIn]);
+    const [historyLoading, setHistoryLoading] = useState(isLoggedIn);
 
     useEffect(() => {
-        fetchHistory();
-    }, [fetchHistory]);
+        if (!isLoggedIn || authLoading) return;
+        const controller = new AbortController();
+
+        async function load() {
+            setHistoryLoading(true);
+            try {
+                const res = await api.get("/search-history", { signal: controller.signal });
+                if (!controller.signal.aborted) setHistory(res.data.data ?? []);
+            } catch (error) {
+                if (!controller.signal.aborted) console.warn("[useSearchHistory] Gagal ambil history:", error.message);
+            } finally {
+                if (!controller.signal.aborted) setHistoryLoading(false);
+            }
+        }
+
+        load();
+        return () => controller.abort();
+    }, [authLoading, isLoggedIn]);
 
     const saveHistory = useCallback(async ({ keyword, animeId, title, poster, type }) => {
         try {
             await api.post("/search-history", { keyword, animeId, title, poster, type });
-            // Update local state langsung tanpa refetch
-            setHistory(prev => {
-                const filtered = prev.filter(h => h.animeId !== animeId);
-                return [{ animeId, title, poster, type, keyword, createdAt: new Date() }, ...filtered].slice(0, 20);
-            });
         } catch (error) {
             console.warn("[useSearchHistory] Gagal simpan history:", error.message);
         }
@@ -57,5 +53,5 @@ export default function useSearchHistory() {
         }
     }, []);
 
-    return { history, historyLoading, saveHistory, deleteOne, deleteAll, fetchHistory };
+    return { history, historyLoading, saveHistory, deleteOne, deleteAll };
 }

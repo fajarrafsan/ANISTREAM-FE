@@ -1,193 +1,75 @@
+import { ArrowRight, RotateCw } from "lucide-react";
 import HeroCarousel from "../../components/Home/hero/HeroCarousel";
-import AnimeSection from "../../components/Home/anime/AnimeSection";
-import HomePremiumBanner from "./HomePremiumBanner";
-import HomeAmbientBg from "./HomeAmbientBg";
-import HomeQuickNav from "./HomeQuickNav";
-import ContinueWatching from "../../components/Home/ContinueWatching";
-import HomeSectionDivider from "./HomeSectionDivider";
-import useAnimeHome from "../../hooks/useAnimeHome";
 import HeroCarouselSkeleton from "../../skeletons/heroCarouselSkeleton/HeroCarouselSkeleton";
-
+import AnimeSection from "../../components/Home/anime/AnimeSection";
 import AnimeSectionSkeleton from "../../components/Home/anime/AnimeSectionSkeleton";
-import useAnimeCompleteHome from "../../hooks/useAnimeCompleteHome";
-import { useEffect, useRef } from "react";
-import useToast from "../../hooks/useToast";
-import { useNavigate } from "react-router-dom";
-import useHeroAnimeHome from "../../hooks/useHeroAnimeHome";
+import ContinueWatching from "../../components/Home/ContinueWatching";
+import useHomeFeed from "../../hooks/useHomeFeed";
+import { mapToHeroAnime, mapToOngoingAnime, mapToCompleteAnime } from "../../mappers/AnimeMapper";
+import "../../styles/home.css";
 
-export default function HomePage() {
-    const toast = useToast();
-    const navigate = useNavigate();
-
-    const toastRef = useRef(toast);
-    const errorShown = useRef({ hero: false, ongoing: false, complete: false });
-    const toastShown = useRef({ hero: false, ongoing: false, complete: false });
-    const timers = useRef({ hero: null, ongoing: null, complete: null });
-
-    useEffect(() => {
-        toastRef.current = toast;
-    }, [toast]);
-
-    const { ongoingAnime, loading, error } = useAnimeHome();
-    const { completeAnime, loading: loading2, error: error2 } = useAnimeCompleteHome();
-    const { heroAnime, loading: loading3, error: error3 } = useHeroAnimeHome();
-
-    const isDataNotAvailable = !heroAnime || (Array.isArray(heroAnime) && heroAnime.length === 0);
-    const shouldShowSkeleton = loading3 || isDataNotAvailable;
-
-    useEffect(() => {
-        if (heroAnime?.length > 0 && !toastShown.current.hero && !timers.current.hero) {
-            timers.current.hero = setTimeout(() => {
-                toastRef.current.success(`Berhasil memuat ${heroAnime.length} anime unggulan!`);
-                toastShown.current.hero = true;
-                timers.current.hero = null;
-            }, 400);
-        }
-
-        return () => {
-            if (timers.current.hero) {
-                clearTimeout(timers.current.hero);
-                timers.current.hero = null;
-            }
-        };
-    }, [heroAnime, toast]);
-
-    useEffect(() => {
-        if (ongoingAnime?.length > 0 && !toastShown.current.ongoing && !timers.current.ongoing) {
-            timers.current.ongoing = setTimeout(() => {
-                toastRef.current.success(`${ongoingAnime.length} anime ongoing siap ditonton`);
-                toastShown.current.ongoing = true;
-                timers.current.ongoing = null;
-            }, 600);
-        }
-
-        return () => {
-            if (timers.current.ongoing) {
-                clearTimeout(timers.current.ongoing);
-                timers.current.ongoing = null;
-            }
-        };
-    }, [ongoingAnime, toast]);
-
-    useEffect(() => {
-        if (completeAnime?.length > 0 && !toastShown.current.complete && !timers.current.complete) {
-            timers.current.complete = setTimeout(() => {
-                toastRef.current.success(`${completeAnime.length} anime complete tersedia`);
-                toastShown.current.complete = true;
-                timers.current.complete = null;
-            }, 800);
-        }
-
-        return () => {
-            if (timers.current.complete) {
-                clearTimeout(timers.current.complete);
-                timers.current.complete = null;
-            }
-        };
-    }, [completeAnime, toast]);
-
-    useEffect(() => {
-        const showError = (type, message) => {
-            if (!errorShown.current[type]) {
-                toastRef.current.error(message);
-                errorShown.current[type] = true;
-            }
-        };
-
-        if (loading3) errorShown.current.hero = false;
-        if (loading) errorShown.current.ongoing = false;
-        if (loading2) errorShown.current.complete = false;
-
-        if (error3) showError('hero', "Gagal memuat data hero");
-        if (error) showError('ongoing', "Gagal memuat anime ongoing");
-        if (error2) showError('complete', "Gagal memuat anime complete");
-    }, [error, error2, error3, loading, loading2, loading3]);
+function HomeCollection({ id, title, to, feed: { items, loading, failed, retry } }) {
+    if (loading) return <AnimeSectionSkeleton id={id} title={title} />;
+    if (!failed) return <AnimeSection id={id} title={title} to={to} animeList={items} />;
 
     return (
-        <div className="relative">
-            <HomeAmbientBg />
-
-            {/* Hero */}
-            <div className="relative z-10">
-                {shouldShowSkeleton ? <HeroCarouselSkeleton /> : <HeroCarousel animeList={heroAnime} />}
+        <section id={id} className="home-feed-fallback" aria-labelledby={`${id}-heading`}>
+            <h2 id={`${id}-heading`}>{title}</h2>
+            <div className="home-feed-notice">
+                <p>Koleksi ini belum bisa dimuat.</p>
+                <button type="button" className="home-soft-button" onClick={retry}>
+                    <RotateCw size={15} aria-hidden="true" /> Coba lagi
+                </button>
             </div>
+        </section>
+    );
+}
 
-            <HomeQuickNav />
+function HomeHero({ featured, ongoing }) {
+    const { items, loading, failed, retry } = featured;
+    if (loading || (!items.length && ongoing.loading)) return <HeroCarouselSkeleton />;
+    if (items.length) return <HeroCarousel animeList={items} />;
 
-            {/* Menyembunyikan diri sendiri bila tamu atau tidak ada tontonan tertunda. */}
-            <ContinueWatching />
+    const fallback = ongoing.items
+        .filter(({ animeId, image }) => animeId && image)
+        .slice(0, 3)
+        .map((anime) => ({ ...anime, episode: null, episodeId: null, description: anime.synopsis }));
 
-            {/* Ongoing */}
-            {loading ? (
-                <div className="relative z-20">
-                    <AnimeSectionSkeleton title="LAGI TAYANG" />
+    if (fallback.length) return <HeroCarousel animeList={fallback} />;
+
+    return (
+        <section className="home-hero-fallback" aria-labelledby="home-fallback-heading">
+            <div className="home-hero-fallback-inner">
+                <h1 id="home-fallback-heading">Jelajahi anime di Rafsanime</h1>
+                {failed && <p>Anime pilihan belum bisa dimuat.</p>}
+                <div className="home-fallback-actions">
+                    <a href="/daftar-anime" className="home-fallback-link">
+                        Daftar anime A–Z <ArrowRight size={16} aria-hidden="true" />
+                    </a>
+                    {failed && (
+                        <button type="button" className="home-fallback-retry" onClick={retry}>
+                            <RotateCw size={15} aria-hidden="true" /> Coba lagi
+                        </button>
+                    )}
                 </div>
-            ) : (
-                <div className="relative z-20 transition-colors duration-300">
-                    <AnimeSection
-                        title="SEDANG TAYANG"
-                        subtitle="Episode terbaru setiap minggu"
-                        accent="bg-red-600"
-                        animeList={ongoingAnime}
-                        viewAllLabel="Lihat Semua Ongoing"
+            </div>
+        </section>
+    );
+}
 
-                        // 1. Matikan default href '#' menggunakan e.preventDefault()
-                        onViewAll={(e) => {
-                            if (e) e.preventDefault();
-                            navigate('/catalog?tab=ongoing');
-                        }}
-                        onViewAllClick={(e) => {
-                            if (e) e.preventDefault();
-                            navigate('/catalog?tab=ongoing');
-                        }}
+export default function HomePage() {
+    const featured = useHomeFeed("/hero-anime/home", mapToHeroAnime);
+    const ongoing = useHomeFeed("/anime/home", mapToOngoingAnime);
+    const complete = useHomeFeed("/anime-complete/home", mapToCompleteAnime);
 
-                        // 2. Kirimkan link format HashRouter jika komponen memakai href tag <a> langsung
-                        link="#/catalog?tab=ongoing"
-                        viewAllLink="#/catalog?tab=ongoing"
-
-                        // 3. Kirimkan link format BrowserRouter jika komponen memakai komponen <Link to={...}>
-                        to="/catalog?tab=ongoing"
-                    />
-                </div>
-            )}
-
-            <HomeSectionDivider accent="red" />
-            <HomePremiumBanner />
-            <HomeSectionDivider accent="emerald" />
-
-            {/* Complete */}
-            {loading2 ? (
-                <div className="relative z-20">
-                    <AnimeSectionSkeleton title="SUDAH TAMAT" />
-                </div>
-            ) : (
-                <div className="relative z-20 transition-colors duration-300">
-                    <AnimeSection
-                        title="SUDAH TAMAT"
-                        subtitle="Koleksi anime yang sudah selesai"
-                        accent="bg-emerald-500"
-                        animeList={completeAnime}
-                        viewAllLabel="Lihat Semua Complete"
-
-                        // 1. Matikan default href '#' menggunakan e.preventDefault()
-                        onViewAll={(e) => {
-                            if (e) e.preventDefault();
-                            navigate('/catalog?tab=complete');
-                        }}
-                        onViewAllClick={(e) => {
-                            if (e) e.preventDefault();
-                            navigate('/catalog?tab=complete');
-                        }}
-
-                        // 2. Kirimkan link format HashRouter jika komponen memakai href tag <a> langsung
-                        link="#/catalog?tab=complete"
-                        viewAllLink="#/catalog?tab=complete"
-
-                        // 3. Kirimkan link format BrowserRouter jika komponen memakai komponen <Link to={...}>
-                        to="/catalog?tab=complete"
-                    />
-                </div>
-            )}
+    return (
+        <div className="rafsanime-home">
+            <HomeHero featured={featured} ongoing={ongoing} />
+            <div className="home-shell">
+                <ContinueWatching />
+                <HomeCollection id="sedang-tayang" title="Episode terbaru" to="/catalog?tab=ongoing" feed={ongoing} />
+                <HomeCollection id="sudah-tamat" title="Anime tamat" to="/catalog?tab=complete" feed={complete} />
+            </div>
         </div>
     );
 }

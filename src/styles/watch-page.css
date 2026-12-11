@@ -1,0 +1,181 @@
+.watch-page {
+    --watch-width: 81.5rem;
+    --watch-gutter: clamp(.75rem, 3vw, 2rem);
+    --watch-bg: #f7f6f4;
+    --watch-surface: #fff;
+    --watch-inset: #ebe9e6;
+    --watch-line: #dfddda;
+    --watch-text: #18171a;
+    --watch-muted: #5e5b62;
+    --watch-accent: #9e2148;
+    --watch-accent-bg: #f4e5e9;
+    --watch-solid: #202024;
+    --watch-on-solid: #fff;
+    --detail-bg: var(--watch-bg);
+    --detail-surface: var(--watch-surface);
+    --detail-inset: var(--watch-inset);
+    --detail-line: var(--watch-line);
+    --detail-text: var(--watch-text);
+    --detail-muted: var(--watch-muted);
+    --detail-accent: var(--watch-accent);
+    min-height: 100vh;
+    color: var(--watch-text);
+    background: var(--watch-bg);
+}
+
+.dark .watch-page {
+    --watch-bg: #121214;
+    --watch-surface: #1b1b1e;
+    --watch-inset: #222226;
+    --watch-line: #333238;
+    --watch-text: #f6f4f5;
+    --watch-muted: #b4b1b7;
+    --watch-accent: #ff9ab3;
+    --watch-accent-bg: #39242d;
+    --watch-solid: #f6f4f5;
+    --watch-on-solid: #18171a;
+}
+
+.watch-shell {
+    width: 100%;
+    max-width: var(--watch-width);
+    margin-inline: auto;
+    padding-inline: var(--watch-gutter);
+}
+
+.watch-header { border-bottom: 1px solid var(--watch-line); background: var(--watch-bg); }
+.watch-header-row { display: flex; align-items: center; justify-content: space-between; min-height: 3.5rem; gap: .65rem; }
+.watch-brand {
+    --rafsa-mark-size: 1.95rem;
+    --rafsa-wordmark-size: .89rem;
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    border-radius: .35rem;
+}
+
+.watch-back, .watch-button, .watch-jump, .watch-icon-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.75rem;
+    gap: .35rem;
+    border-radius: .375rem;
+    font-size: .83rem;
+    font-weight: 650;
+}
+
+.watch-back { justify-content: start; padding-inline: .15rem .55rem; }
+.watch-back:hover, .watch-jump:hover { color: var(--watch-accent); }
+.watch-button {
+    border: 1px solid var(--watch-line);
+    padding-inline: clamp(.5rem, 1.2vw, .8rem);
+    background: var(--watch-surface);
+    color: var(--watch-text);
+    white-space: nowrap;
+}
+.watch-button:hover { background: var(--watch-inset); }
+.watch-button[aria-pressed="true"] { color: var(--watch-accent); border-color: var(--watch-accent); }
+.watch-button:disabled { opacity: .6; cursor: wait; }
+.watch-page button:not(:disabled) { cursor: pointer; }
+.watch-button-primary { border-color: var(--watch-solid); color: var(--watch-on-solid); background: var(--watch-solid); }
+.watch-button-primary:hover { background: color-mix(in srgb, var(--watch-solid), var(--watch-on-solid) 14%); }
+.watch-button svg, .watch-back svg, .watch-jump svg { flex: 0 0 auto; }
+.watch-icon-button { width: 2.75rem; flex: 0 0 auto; padding: 0; }
+
+.watch-content { padding-block: clamp(.85rem, 2.75vw, 1.7rem) clamp(2.5rem, 5vw, 4.2rem); }
+
+.watch-episode-info {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: .55rem 1rem;
+    margin-bottom: clamp(.9rem, 2vw, 1.35rem);
+}
+.watch-episode-title { min-width: 0; }
+.watch-episode-label { margin-bottom: .26rem; color: var(--watch-accent); font-size: .79rem; font-weight: 700; }
+.watch-episode-title h1 {
+    font: 710 clamp(1.22rem, 3.2vw, 2.25rem)/1.12 var(--font-display);
+    letter-spacing: -.035em;
+    overflow-wrap: anywhere;
+}
+.watch-release { margin-top: .35rem; color: var(--watch-muted); font-size: .78rem; line-height: 1.4; }
+.watch-tools { display: flex; align-items: center; gap: .35rem; }
+.watch-theater-control { display: none; }
+
+.watch-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: clamp(1.45rem, 3.2vw, 2.1rem);
+}
+.watch-screen { min-width: 0; scroll-margin-top: .75rem; }
+.watch-grid > * { min-width: 0; }
+
+.watch-navigation, .watch-neighbors, .watch-section-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    min-width: 0;
+    gap: .35rem;
+}
+.watch-navigation { justify-content: space-between; margin-top: .65rem; gap: .25rem .6rem; }
+.watch-jump { padding-inline: .45rem; color: var(--watch-muted); }
+
+.watch-server-error {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .45rem;
+    margin-top: .55rem;
+    padding-inline: .75rem .22rem;
+    border: 1px solid var(--watch-line);
+    border-radius: .375rem;
+    color: var(--watch-text);
+    background: var(--watch-surface);
+    font-size: .83rem;
+    overflow-wrap: anywhere;
+}
+.watch-server-error button { color: var(--watch-muted); }
+.watch-server-error button:hover { background: var(--watch-inset); }
+
+.watch-more { display: grid; min-width: 0; gap: clamp(1.6rem, 4vw, 2.65rem); margin-top: clamp(1.6rem, 4vw, 2.65rem); }
+.watch-more > * { min-width: 0; scroll-margin-top: 1rem; }
+
+.watch-synopsis {
+    border-block: 1px solid var(--watch-line);
+    padding-inline: .1rem;
+}
+.watch-synopsis summary {
+    min-height: 2.75rem;
+    padding-block: .75rem;
+    font: 680 1.08rem/1.2 var(--font-display);
+    cursor: pointer;
+}
+.watch-synopsis > p { max-width: 70ch; margin-top: .12rem; padding-bottom: .75rem; color: var(--watch-muted); font-size: .91rem; line-height: 1.68; overflow-wrap: anywhere; white-space: pre-line; }
+.watch-synopsis > small { display: block; margin-bottom: 1rem; color: var(--watch-muted); }
+.watch-return { justify-self: start; }
+
+.watch-page :is(.watch-back, .watch-brand, .watch-button, .watch-jump, .watch-icon-button, .watch-synopsis summary):focus-visible {
+    outline: 2px solid var(--watch-accent);
+    outline-offset: 2px;
+}
+
+@media (max-width: 28rem) {
+    .watch-page .watch-server-selector { display: grid; grid-template-columns: minmax(0, 1fr); gap: .35rem; }
+    .watch-page .watch-server-input { width: 100%; }
+    .watch-navigation { column-gap: .3rem; }
+    .watch-section-links { gap: .14rem; }
+    .watch-navigation .watch-jump { gap: .28rem; padding-inline: .23rem; }
+}
+
+@media (min-width: 46rem) {
+    .watch-header-row { min-height: 3.9rem; }
+    .watch-brand { --rafsa-mark-size: 2.2rem; --rafsa-wordmark-size: 1rem; }
+}
+
+@media (min-width: 66rem) {
+    .watch-theater-control { display: inline-flex; }
+    .watch-grid { grid-template-columns: minmax(0, 1fr) minmax(18rem, 26%); gap: clamp(1.1rem, 2.1vw, 1.8rem); }
+    .watch-grid[data-theater="true"] { grid-template-columns: minmax(0, 1fr); }
+}

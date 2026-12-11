@@ -320,16 +320,6 @@
   }
 }
 
-/* Toast progress bar — GPU-accelerated (transform only) untuk 60fps mulus */
-@keyframes toast-progress {
-  from {
-    transform: scaleX(1);
-  }
-
-  to {
-    transform: scaleX(0);
-  }
-}
 
 .animate-gradientShift {
   animation: gradientShift 8s ease infinite;

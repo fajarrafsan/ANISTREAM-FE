@@ -1,233 +1,94 @@
-import { History, Trash2, Sparkles, Clock, Loader2, X } from "lucide-react";
-import { TYPE_ICON, TYPE_GRADIENT } from "../constants";
+import { History, LoaderCircle, Trash2, X } from "lucide-react";
+import AnimeItem from "../components/AnimeItem";
 
 export default function HistorySection({
-    isDark,
-    isLoggedIn,
     history,
     historyLoading,
     onSelectHistory,
     onDeleteOne,
     onDeleteAll,
+    onRestoreFocus,
 }) {
+    const itemCount = history.length;
+
+    function handleDeleteOne(event, id) {
+        const button = event.currentTarget;
+        if (document.activeElement === button) {
+            const row = button.closest("li");
+            const adjacent = row.nextElementSibling ?? row.previousElementSibling;
+            const next = adjacent?.querySelector(".search-remove-action");
+            if (next) next.focus({ preventScroll: true });
+            else onRestoreFocus();
+        }
+        onDeleteOne(id);
+    }
+
     return (
-        <div className="flex flex-col min-h-0 flex-1 relative">
-            {/* Header */}
-            <div
-                className={`relative flex items-center justify-between px-4 sm:px-5 py-3 border-b shrink-0 ${isDark ? "border-[#2a1117]/60" : "border-slate-100"}`}
-            >
-                <div className="flex items-center gap-2">
-                    <div
-                        className={`w-7 h-7 rounded-lg flex items-center justify-center ${isDark ? "bg-[#ff1e56]/10 border border-[#ff1e56]/20" : "bg-rose-50 border border-rose-200"}`}
-                    >
-                        <History
-                            className={`w-3.5 h-3.5 ${isDark ? "text-[#ff1e56]" : "text-rose-500"}`}
-                        />
-                    </div>
-                    <div>
-                        <p
-                            className={`text-xs font-black uppercase tracking-wider ${isDark ? "text-slate-200" : "text-slate-800"}`}
-                        >
-                            Riwayat Pencarian
-                        </p>
-                        <p
-                            className={`text-[9px] font-medium ${isDark ? "text-slate-600" : "text-slate-400"}`}
-                        >
-                            {history.length} item tersimpan
-                        </p>
-                    </div>
+        <section className="search-section" aria-labelledby="search-history-title">
+            <header className="search-section-head">
+                <div className="search-section-heading">
+                    <History size={15} strokeWidth={1.8} aria-hidden="true" />
+                    <h2 id="search-history-title">Riwayat</h2>
+                    {!historyLoading && <span>{itemCount}</span>}
                 </div>
-                {isLoggedIn && history.length > 0 && (
+
+                {!historyLoading && itemCount > 0 && (
                     <button
                         type="button"
-                        onPointerDown={(e) => {
-                            e.stopPropagation();
-                            e.preventDefault();
-                        }}
-                        onClick={(e) => {
-                            e.stopPropagation();
+                        className="search-text-action"
+                        onClick={(event) => {
+                            if (document.activeElement === event.currentTarget) onRestoreFocus();
                             onDeleteAll();
                         }}
-                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all duration-200 active:scale-95
-                            ${isDark
-                                ? "bg-red-500/10 text-red-400 border border-red-500/20 hover:bg-red-500/20"
-                                : "bg-red-50 text-red-500 border border-red-200 hover:bg-red-100"
-                            }`}
                     >
-                        <Trash2 className="w-3 h-3" />
-                        <span className="hidden sm:inline">Hapus</span>
+                        <Trash2 size={14} strokeWidth={1.8} aria-hidden="true" />
+                        Hapus semua
                     </button>
                 )}
-            </div>
+            </header>
 
-            {/* Not logged in */}
-            {!isLoggedIn && !historyLoading && (
-                <div className="relative flex flex-col items-center justify-center gap-3 py-12 sm:py-16 px-6 text-center shrink-0">
-                    <div
-                        className={`w-14 h-14 rounded-2xl flex items-center justify-center ${isDark ? "bg-white/5 border border-white/10" : "bg-slate-100 border border-slate-200"}`}
-                    >
-                        <Sparkles
-                            className={`w-6 h-6 ${isDark ? "text-[#ff1e56]/60" : "text-rose-400"}`}
-                        />
-                    </div>
-                    <div>
-                        <p
-                            className={`text-sm font-black ${isDark ? "text-slate-200" : "text-slate-800"}`}
-                        >
-                            Login untuk Riwayat
-                        </p>
-                        <p
-                            className={`text-[11px] font-medium mt-0.5 ${isDark ? "text-slate-500" : "text-slate-400"}`}
-                        >
-                            Simpan & kelola pencarian favoritmu
-                        </p>
-                    </div>
-                </div>
-            )}
-
-            {/* Loading */}
             {historyLoading && (
-                <div className="relative flex items-center justify-center gap-2 py-12 sm:py-16 shrink-0">
-                    <Loader2 className="w-4 h-4 text-[#ff1e56] animate-spin" />
-                    <span
-                        className={`text-xs font-bold ${isDark ? "text-slate-500" : "text-slate-400"}`}
-                    >
-                        Memuat riwayat...
-                    </span>
-                </div>
-            )}
-
-            {/* Empty history */}
-            {isLoggedIn && !historyLoading && history.length === 0 && (
-                <div className="relative flex flex-col items-center justify-center gap-3 py-12 sm:py-16 px-6 text-center shrink-0">
-                    <div
-                        className={`w-14 h-14 rounded-2xl flex items-center justify-center ${isDark ? "bg-white/5 border border-white/10" : "bg-slate-100 border border-slate-200"}`}
-                    >
-                        <Clock
-                            className={`w-6 h-6 ${isDark ? "text-slate-600" : "text-slate-400"}`}
-                        />
-                    </div>
+                <div className="search-compact-state" role="status" aria-live="polite">
+                    <LoaderCircle className="search-spin" size={20} strokeWidth={1.7} aria-hidden="true" />
                     <div>
-                        <p
-                            className={`text-sm font-black ${isDark ? "text-slate-200" : "text-slate-800"}`}
-                        >
-                            Belum Ada Riwayat
-                        </p>
-                        <p
-                            className={`text-[11px] font-medium mt-0.5 ${isDark ? "text-slate-500" : "text-slate-400"}`}
-                        >
-                            Cari anime favoritmu sekarang!
-                        </p>
+                        <strong>Memuat riwayat…</strong>
                     </div>
                 </div>
             )}
 
-            {/* History list */}
-            {isLoggedIn && !historyLoading && history.length > 0 && (
-                <ul className="overflow-y-auto flex-1 overscroll-contain py-1">
-                    {history.map((item, i) => {
-                        const TypeIcon = TYPE_ICON[item.type] ?? TYPE_ICON.Special;
-                        const typeStyle =
-                            TYPE_GRADIENT[item.type] ?? TYPE_GRADIENT.Special;
+            {!historyLoading && itemCount === 0 && (
+                <div className="search-compact-state">
+                    <History size={20} strokeWidth={1.6} aria-hidden="true" />
+                    <div>
+                        <strong>Belum ada riwayat</strong>
+                        <p>Anime yang kamu buka dari saran pencarian akan tampil di sini.</p>
+                    </div>
+                </div>
+            )}
+
+            {!historyLoading && itemCount > 0 && (
+                <ul className="search-list" aria-label="Riwayat pencarian">
+                    {history.map((item, index) => {
+                        const title = item.title || "Judul tidak tersedia";
                         return (
-                            <li key={item.id ?? item.animeId} className="px-2">
-                                <div className="relative flex items-center group rounded-xl transition-all duration-200 hover:scale-[1.01]">
+                            <li key={item.id ?? item.animeId ?? `${title}-${index}`} className="search-history-row">
+                                <AnimeItem anime={item} keyword={item.keyword ?? ""} onClick={() => onSelectHistory(item)} />
+                                {item.id != null && (
                                     <button
                                         type="button"
-                                        onPointerDown={(e) => {
-                                            e.stopPropagation();
-                                            e.preventDefault();
-                                        }}
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            onSelectHistory(item);
-                                        }}
-                                        className={`
-                                            flex-1 flex items-center gap-3 px-3 py-2.5 sm:py-3 text-left rounded-xl
-                                            transition-all duration-200 min-w-0 touch-manipulation
-                                            ${isDark
-                                                ? "hover:bg-white/[0.03] active:bg-white/[0.06]"
-                                                : "hover:bg-slate-50 active:bg-slate-100"
-                                            }
-                                        `}
+                                        className="search-remove-action"
+                                        aria-label={`Hapus ${title} dari riwayat`}
+                                        title="Hapus dari riwayat"
+                                        onClick={(event) => handleDeleteOne(event, item.id)}
                                     >
-                                        <div
-                                            className={`shrink-0 w-10 h-14 sm:w-11 sm:h-[58px] rounded-xl overflow-hidden border ${isDark ? "border-white/5" : "border-slate-200"} shadow-md`}
-                                        >
-                                            {item.poster ? (
-                                                <img
-                                                    src={item.poster}
-                                                    alt={item.title}
-                                                    className="w-full h-full object-cover"
-                                                    loading="lazy"
-                                                />
-                                            ) : (
-                                                <div
-                                                    className={`w-full h-full flex items-center justify-center ${isDark ? "bg-zinc-800" : "bg-slate-100"}`}
-                                                >
-                                                    <TypeIcon
-                                                        className={`w-4 h-4 ${isDark ? "text-slate-600" : "text-slate-400"}`}
-                                                    />
-                                                </div>
-                                            )}
-                                        </div>
-
-                                        <div className="flex-1 min-w-0 overflow-hidden">
-                                            <p
-                                                className={`text-[13px] font-black truncate leading-snug ${isDark ? "text-slate-100" : "text-slate-800"}`}
-                                            >
-                                                {item.title}
-                                            </p>
-                                            <div className="flex items-center gap-2 mt-1">
-                                                <span
-                                                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider border bg-linear-to-r ${typeStyle}`}
-                                                >
-                                                    <TypeIcon className="w-2.5 h-2.5" />
-                                                    {item.type}
-                                                </span>
-                                                <span
-                                                    className={`flex items-center gap-1 text-[10px] font-medium ${isDark ? "text-slate-600" : "text-slate-400"}`}
-                                                >
-                                                    <History className="w-2.5 h-2.5" />
-                                                    {item.keyword}
-                                                </span>
-                                            </div>
-                                        </div>
+                                        <X size={16} strokeWidth={1.8} aria-hidden="true" />
                                     </button>
-
-                                    <button
-                                        type="button"
-                                        onPointerDown={(e) => {
-                                            e.stopPropagation();
-                                            e.preventDefault();
-                                        }}
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            onDeleteOne(item.id);
-                                        }}
-                                        className={`
-                                            mr-1 p-2 rounded-xl shrink-0 touch-manipulation
-                                            sm:opacity-0 sm:group-hover:opacity-100
-                                            transition-all duration-200 active:scale-90
-                                            ${isDark
-                                                ? "hover:bg-red-500/10 text-slate-600 hover:text-red-400 sm:text-slate-700"
-                                                : "hover:bg-red-50 text-slate-400 hover:text-red-500 sm:text-slate-300"
-                                            }
-                                        `}
-                                    >
-                                        <X className="w-3.5 h-3.5" />
-                                    </button>
-                                </div>
-                                {i < history.length - 1 && (
-                                    <div
-                                        className={`mx-4 h-px ${isDark ? "bg-white/[0.03]" : "bg-slate-50"}`}
-                                    />
                                 )}
                             </li>
                         );
                     })}
                 </ul>
             )}
-        </div>
+        </section>
     );
 }

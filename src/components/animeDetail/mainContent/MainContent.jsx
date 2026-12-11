@@ -1,22 +1,14 @@
-import TitleSection from './TitleSection';
-import InfoGrid from './InfoGrid';
-import EpisodeDirectory from './episodeDirectory/EpisodeDirectory';
-import AnimeRating from './AnimeRating';
-import { getAnimeId } from '../../../utils/animeDetailUtils';
+import EpisodeDirectory from "./episodeDirectory/EpisodeDirectory";
+import InfoGrid from "./InfoGrid";
+import AnimeRating from "./AnimeRating";
+import { getAnimeId } from "../../../utils/animeDetailUtils";
 
-export default function MainContent({ anime, activeRange, onRangeChange }) {
+export default function MainContent({ anime }) {
     return (
-        <div className="w-full min-w-0 space-y-6">
-            <TitleSection anime={anime} />
-            <AnimeRating animeId={getAnimeId(anime)} />
+        <div className="detail-columns">
+            <EpisodeDirectory episodes={anime.episodes} />
             <InfoGrid anime={anime} />
-            <EpisodeDirectory
-                episodes={anime?.episodes ?? []}
-                poster={anime?.poster}
-                duration={anime?.duration}
-                activeRange={activeRange}
-                onRangeChange={onRangeChange}
-            />
+            <AnimeRating animeId={getAnimeId(anime)} />
         </div>
     );
 }

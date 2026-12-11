@@ -16,16 +16,14 @@ export default function usePassword() {
         try {
             await forgotPasswordApi(email);
             // Server sengaja tidak membocorkan apakah email terdaftar.
-            toast.success("Jika email terdaftar, tautan reset sudah dikirim.", 5000);
             return { ok: true };
         } catch (error) {
             const msg = errorText(error, "Gagal mengirim tautan reset.");
-            toast.error(msg, 4000);
             return { ok: false, error: msg };
         } finally {
             setLoading(false);
         }
-    }, [toast]);
+    }, []);
 
     const resetPassword = useCallback(async ({ token, password }) => {
         setLoading(true);

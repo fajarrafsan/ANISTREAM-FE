@@ -29,23 +29,33 @@ export function getSeasonYear(anime) {
     return anime?.seasonYear ?? anime?.year ?? null;
 }
 
-/** Build a safe YouTube (or other) embed URL with optional autoplay. */
+export function getDetailEpisodeSlug(episode) {
+    const slug = episode?.slug || episode?.episodeId;
+    return typeof slug === "string" ? slug.trim() : "";
+}
+
+export function getDetailEpisodeNumber(title, slug) {
+    const number = String(title ?? "").trim().match(/^(?:(?:episode|ep\.?)\s*)?(\d+(?:[.,]\d+)?)(?=\s|$)/i)
+        ?? slug.match(/(?:^|-)episode-(\d+(?:\.\d+)?)(?=-|$)/i);
+    return number ? Number(number[1].replace(",", ".")) : null;
+}
+
 export function buildTrailerEmbedUrl(trailer, { autoplay = false } = {}) {
-    const base =
-        trailer?.embedUrl ??
-        (trailer?.id ? `https://www.youtube.com/embed/${trailer.id}` : null);
+    const isYouTube = !trailer?.site || trailer.site.toLowerCase() === "youtube";
+    const base = trailer?.embedUrl || (isYouTube && trailer?.id
+        ? `https://www.youtube.com/embed/${encodeURIComponent(trailer.id)}`
+        : null);
 
     if (!base) return null;
 
     try {
         const url = new URL(base);
+        if (url.protocol !== "https:") return null;
         if (autoplay) {
             url.searchParams.set("autoplay", "1");
         }
         return url.toString();
     } catch {
-        if (!autoplay) return base;
-        const separator = base.includes("?") ? "&" : "?";
-        return `${base}${separator}autoplay=1`;
+        return null;
     }
 }

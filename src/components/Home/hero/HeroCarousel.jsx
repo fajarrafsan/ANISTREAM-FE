@@ -1,108 +1,90 @@
-import { useRef, useCallback } from "react";
-import { useTheme } from "../../../context/ThemeContext";
-import { motion } from "motion/react";
-
-import useHeroCarousel from "./useHeroCarousel";
-import { getSectionStyle } from "./HeroStyle";
-import { HeroBackdropLayer } from "./HeroBackdrop";
+import { useRef, useState } from "react";
+import HeroArtwork from "./HeroArtwork";
 import HeroContent from "./HeroContent";
 import HeroFilmstrip from "./HeroFilmstrip";
+import useHeroCarousel from "./useHeroCarousel";
+import "./home-hero.css";
 
 export default function HeroCarousel({ animeList = [] }) {
-    const { theme } = useTheme();
-    const isDark = theme === "dark";
     const total = animeList.length;
-    const sectionRef = useRef(null);
+    const [pointerInside, setPointerInside] = useState(false);
+    const [focusInside, setFocusInside] = useState(false);
+    const touchStart = useRef(null);
+    const { index, goTo, rotating, reduced, paused, togglePause } = useHeroCarousel(total, pointerInside || focusInside);
+    const current = animeList[index];
 
-    const {
-        currentSlide,
-        isLoaded,
-        progress,
-        userPaused,
-        reduced,
-        goTo,
-        togglePause,
-        handlePrev,
-        handleNext,
-        handleTouchStart,
-        handleTouchEnd,
-        pauseAuto,
-        resumeAuto,
-    } = useHeroCarousel(total);
+    const previous = () => goTo(index - 1);
+    const next = () => goTo(index + 1);
 
-    const current = animeList[currentSlide];
+    function handleKeyDown(event) {
+        if (total < 2 || event.altKey || event.ctrlKey || event.metaKey) return;
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+        event.preventDefault();
+        if (event.key === "ArrowLeft") previous();
+        else next();
+    }
 
-    const handleGoTo = useCallback((index) => {
-        goTo(index, index > currentSlide ? 1 : -1);
-    }, [currentSlide, goTo]);
+    function handleTouchStart(event) {
+        touchStart.current = null;
+        if (total < 2 || event.touches.length !== 1 || event.target.closest("a, button")) return;
+        const { clientX, clientY } = event.touches[0];
+        touchStart.current = { x: clientX, y: clientY };
+    }
 
-    if (total === 0) return null;
+    function handleTouchEnd(event) {
+        const start = touchStart.current;
+        touchStart.current = null;
+        if (!start || event.touches.length) return;
+        const { clientX, clientY } = event.changedTouches[0];
+        const dx = clientX - start.x;
+        const dy = clientY - start.y;
+        if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.3) return;
+        if (dx < 0) next();
+        else previous();
+    }
+
+    if (!current) return null;
 
     return (
         <section
-            ref={sectionRef}
-            aria-roledescription="carousel"
+            className="home-hero"
+            aria-roledescription="karusel"
             aria-label="Anime unggulan"
-            className="relative w-full overflow-hidden select-none
-                aspect-[3/1] min-h-[480px] max-h-[680px]
-                max-sm:aspect-auto max-sm:max-h-none
-                sm:min-h-[460px] sm:max-h-[720px]
-                md:max-h-[760px]"
-            style={getSectionStyle(isDark)}
+            onKeyDown={handleKeyDown}
             onTouchStart={handleTouchStart}
             onTouchEnd={handleTouchEnd}
-            onMouseEnter={pauseAuto}
-            onMouseLeave={resumeAuto}
-            onFocusCapture={pauseAuto}
-            onBlurCapture={resumeAuto}
+            onTouchCancel={() => { touchStart.current = null; }}
+            onPointerEnter={(event) => {
+                if (event.pointerType === "mouse") setPointerInside(true);
+            }}
+            onPointerLeave={(event) => {
+                if (event.pointerType === "mouse") setPointerInside(false);
+            }}
+            onFocusCapture={() => setFocusInside(true)}
+            onBlurCapture={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) setFocusInside(false);
+            }}
         >
-            <HeroBackdropLayer
-                animeList={animeList}
-                currentSlide={currentSlide}
-                isDark={isDark}
-            />
-
-            {/* Top fade for header */}
-            <div
-                className={`absolute top-0 inset-x-0 h-16 z-5 pointer-events-none ${
-                    isDark
-                        ? "bg-linear-to-b from-[#050508]/80 to-transparent"
-                        : "bg-linear-to-b from-[#f8f9fa]/80 to-transparent"
-                }`}
-            />
-
-            {/* Content overlay */}
-            <motion.div
-                className="relative z-10 h-full max-sm:h-auto"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: isLoaded ? 1 : 0 }}
-                transition={{ duration: reduced ? 0 : 0.6, ease: [0.16, 1, 0.3, 1] }}
-            >
-                <HeroContent
-                    current={current}
-                    currentIndex={currentSlide}
-                    isDark={isDark}
-                />
-            </motion.div>
-
-            {/* Perubahan slide diumumkan sekali, bukan tiap frame progres. */}
-            <p className="sr-only" aria-live="polite" aria-atomic="true">
-                {`Slide ${currentSlide + 1} dari ${total}: ${current?.title ?? ""}`}
+            <div className="home-hero-art" aria-hidden="true">
+                <HeroArtwork key={current.animeId ?? index} banner={current.banner} poster={current.image} priority={index === 0} />
+            </div>
+            <div className="home-hero-inner">
+                <HeroContent current={current} />
+                {total > 1 && (
+                    <HeroFilmstrip
+                        items={animeList}
+                        currentIndex={index}
+                        onSelect={goTo}
+                        onPrev={previous}
+                        onNext={next}
+                        paused={paused}
+                        onTogglePause={reduced ? undefined : togglePause}
+                    />
+                )}
+            </div>
+            <p className="sr-only" aria-live={rotating ? "off" : "polite"} aria-atomic="true">
+                {current.title}
             </p>
-
-            <HeroFilmstrip
-                items={animeList}
-                currentIndex={currentSlide}
-                isDark={isDark}
-                progress={progress}
-                userPaused={userPaused}
-                onTogglePause={togglePause}
-                onSelect={handleGoTo}
-                onPrev={handlePrev}
-                onNext={handleNext}
-            />
-
-
         </section>
     );
 }

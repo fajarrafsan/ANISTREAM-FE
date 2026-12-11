@@ -1,0 +1,131 @@
+.site-header-search {
+    position: relative;
+    min-width: 0;
+    color: var(--site-header-text);
+}
+
+.site-header-search-desktop { display: none; }
+.site-header-search-mobile { display: flex; align-items: center; flex-shrink: 0; }
+.site-header-search-mobile[data-open="true"] { z-index: 50; flex: 1; gap: .4rem; }
+
+.site-header-search-field {
+    position: relative;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    flex: 1;
+    min-width: 0;
+    gap: .5rem;
+    height: 2.75rem;
+    padding-inline: .68rem 0;
+    border: 1px solid var(--site-header-line);
+    border-radius: .375rem;
+    background: color-mix(in srgb, var(--site-header-surface) 58%, var(--site-header-bg));
+    box-shadow: inset 0 1px color-mix(in srgb, #fff 24%, transparent);
+    transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.site-header-search-field:hover {
+    border-color: color-mix(in srgb, var(--site-header-muted) 32%, var(--site-header-line));
+    background: var(--site-header-surface);
+}
+
+.site-header-search-field[data-active="true"],
+.site-header-search-field:focus-within {
+    border-color: color-mix(in srgb, var(--site-header-accent) 46%, var(--site-header-line));
+    background: var(--site-header-surface);
+    box-shadow: inset 0 -2px var(--site-header-accent);
+}
+
+.site-header-search-glyph { flex: 0 0 auto; color: var(--site-header-muted); }
+.site-header-search-field[data-active="true"] .site-header-search-glyph { color: var(--site-header-accent); }
+.site-header-search-field input {
+    flex: 1;
+    width: 0;
+    min-width: 0;
+    height: 100%;
+    appearance: none;
+    outline: none;
+    font-size: .81rem;
+    font-weight: 580;
+    letter-spacing: .005em;
+    background: transparent;
+}
+.site-header-search-field input::placeholder { color: var(--site-header-muted); opacity: 1; }
+.site-header-search-field input::-webkit-search-cancel-button { appearance: none; }
+.site-header-search-mobile .site-header-search-field input { font-size: 1rem; }
+
+.site-header-search-icon-button,
+.site-header-search-clear,
+.site-header-search-submit {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: background-color 150ms ease, color 150ms ease;
+}
+
+.site-header-search-icon-button {
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid var(--site-header-line);
+    border-radius: .375rem;
+    background: color-mix(in srgb, var(--site-header-surface) 66%, var(--site-header-bg));
+    color: var(--site-header-text);
+}
+
+.site-header-search-close { position: relative; z-index: 50; }
+.site-header-search-clear,
+.site-header-search-submit {
+    width: 2.75rem;
+    height: calc(100% + 2px);
+    margin-block: -1px;
+    border-inline-start: 1px solid var(--site-header-line);
+    border-radius: 0;
+}
+.site-header-search-clear { color: var(--site-header-muted); }
+.site-header-search-submit {
+    border-radius: 0 .375rem .375rem 0;
+    background: var(--site-header-accent-bg);
+    color: var(--site-header-accent);
+}
+.site-header-search-clear:last-child { border-radius: 0 .375rem .375rem 0; }
+.site-header-search-mobile .site-header-search-submit {
+    width: 2.75rem;
+    height: 2.75rem;
+    margin-inline-end: 0;
+    background: var(--site-header-accent-bg);
+    border-radius: 0 .375rem .375rem 0;
+}
+.site-header-search-submit:disabled { opacity: .6; cursor: wait; }
+.site-header-search-icon-button:hover,
+.site-header-search-clear:hover,
+.site-header-search-submit:hover:not(:disabled) {
+    background: var(--site-header-inset);
+    color: var(--site-header-accent);
+}
+
+.site-header-search :is(.site-header-search-icon-button, .site-header-search-clear, .site-header-search-submit):focus-visible {
+    outline: 2px solid var(--site-header-accent);
+    outline-offset: 2px;
+}
+
+@media (min-width: 48rem) {
+    .site-header-search-desktop {
+        display: block;
+        flex-shrink: 0;
+        width: clamp(10.5rem, 18vw, 12rem);
+    }
+    .site-header-search-mobile { display: none; }
+}
+
+@media (min-width: 75rem) {
+    .site-header-search-desktop { width: clamp(14rem, 16vw, 15rem); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .site-header-search-field,
+    .site-header-search-icon-button,
+    .site-header-search-clear,
+    .site-header-search-submit { transition: none; }
+}

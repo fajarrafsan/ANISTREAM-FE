@@ -1,28 +1,46 @@
-import { createContext, useContext, useCallback, useState } from "react";
+import { createContext, useContext, useCallback, useMemo, useRef, useState } from "react";
 import ToastContainer from "../components/ui/ToastContainer";
 
 const ToastContext = createContext(null);
 
+function getText(value) {
+    if (Array.isArray(value)) return value.map(getText).filter(Boolean).join(" ");
+    const text = typeof value === "string" ? value : value?.message;
+    return typeof text === "string" ? text.trim() : "";
+}
+
 export function ToastProvider({ children }) {
     const [toasts, setToasts] = useState([]);
+    const [toastHost, setToastHost] = useState(null);
+    const nextId = useRef(0);
 
     const removeToast = useCallback((id) => {
-        setToasts((prev) => prev.filter((t) => t.id !== id));
+        setToasts((current) => current.filter((item) => item.id !== id));
     }, []);
 
     const addToast = useCallback((message, type = "success", duration = 3000, subMessage) => {
-        const id = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-        setToasts((prev) => [...prev, { id, message, type, duration, subMessage }]);
+        const text = getText(message) || (type === "error" ? "Terjadi kesalahan." : "");
+        if (!text) return;
 
-        setTimeout(() => {
-            removeToast(id);
-        }, duration + 500);
-    }, [removeToast]);
+        const toast = {
+            id: ++nextId.current,
+            type,
+            message: text,
+            subMessage: getText(subMessage),
+            duration: Number.isFinite(duration) && duration >= 0 ? duration : 3000,
+        };
+
+        setToasts((current) => current.some((item) =>
+            item.message === toast.message && item.type === toast.type && item.subMessage === toast.subMessage
+        ) ? current : [...current, toast]);
+    }, []);
+
+    const actions = useMemo(() => ({ addToast, removeToast, setToastHost }), [addToast, removeToast]);
 
     return (
-        <ToastContext.Provider value={{ toasts, addToast, removeToast }}>
+        <ToastContext.Provider value={actions}>
             {children}
-            <ToastContainer toasts={toasts} onRemove={removeToast} />
+            <ToastContainer toasts={toasts} onRemove={removeToast} host={toastHost} />
         </ToastContext.Provider>
     );
 }

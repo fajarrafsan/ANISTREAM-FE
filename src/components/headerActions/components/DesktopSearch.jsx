@@ -1,9 +1,9 @@
-import { useRef } from "react";
-import { Search, X } from "lucide-react";
+import { useCallback, useRef } from "react";
+import { ArrowRight, LoaderCircle, Search, X } from "lucide-react";
 import SearchModal from "../../searchModal";
+import "./HeaderSearch.css";
 
 export default function DesktopSearch({
-    isDark,
     searchQuery,
     setSearchQuery,
     isFocused,
@@ -16,54 +16,67 @@ export default function DesktopSearch({
     openSearch,
     onClose,
     onSubmit,
+    onRetry,
+    onRequestLogin,
 }) {
     const desktopSearchRef = useRef(null);
     const inputRef = useRef(null);
+    const restoringFocus = useRef(false);
+    const hasQuery = Boolean(searchQuery.trim());
+
+    const handleClose = useCallback(() => {
+        const anchor = desktopSearchRef.current;
+        const restoreFocus = anchor?.querySelector(".site-header-search-popup")?.contains(document.activeElement);
+        onClose();
+        if (restoreFocus) {
+            restoringFocus.current = true;
+            inputRef.current?.focus({ preventScroll: true });
+            restoringFocus.current = false;
+        }
+    }, [onClose]);
 
     return (
-        <div className="relative hidden w-44 shrink-0 md:block xl:w-[216px]" ref={desktopSearchRef}>
-            <label
-                className={`relative flex h-11 items-center gap-2.5 rounded-xl border pl-3 transition-[border-color,background-color,box-shadow] duration-200 ${
-                    isFocused || isSearchOpen
-                        ? isDark
-                            ? "bg-white/[0.07] border-red-400/50 ring-2 ring-red-500/10"
-                            : "bg-white border-red-500/50 ring-2 ring-red-500/10"
-                        : isDark
-                            ? "bg-white/[0.04] border-white/10 hover:border-white/20"
-                            : "bg-zinc-100/80 border-zinc-200 hover:border-zinc-300"
-                }`}
+        <div
+            className="site-header-search site-header-search-desktop"
+            ref={desktopSearchRef}
+            onBlur={(event) => {
+                if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) onClose();
+            }}
+        >
+            <form
+                role="search"
+                aria-label="Pencarian cepat"
+                className="site-header-search-field"
+                data-active={isFocused || isSearchOpen}
+                onSubmit={(event) => { event.preventDefault(); onSubmit(); }}
             >
-                <Search
-                    size={17}
-                    strokeWidth={1.8}
-                    aria-hidden="true"
-                    className={`shrink-0 ${isDark ? "text-zinc-400" : "text-zinc-500"}`}
-                />
+                {searchLoading
+                    ? <LoaderCircle className="site-header-search-glyph motion-safe:animate-spin" size={17} aria-hidden="true" />
+                    : <Search className="site-header-search-glyph" size={17} aria-hidden="true" />}
                 <input
                     ref={inputRef}
                     type="search"
                     value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onChange={(event) => {
+                        setSearchQuery(event.target.value);
+                        openSearch();
+                    }}
+                    onClick={openSearch}
                     onKeyDown={onKeyDown}
                     onFocus={() => {
                         setIsFocused(true);
-                        openSearch();
+                        if (!restoringFocus.current) openSearch();
                     }}
                     onBlur={() => setIsFocused(false)}
                     aria-label="Cari anime"
-                    placeholder={searchLoading ? "Mencari..." : "Cari anime..."}
-                    disabled={searchLoading}
-                    className={`h-full w-full min-w-0 bg-transparent text-[13px] outline-none font-medium disabled:opacity-60 [&::-webkit-search-cancel-button]:appearance-none ${
-                        searchQuery && !searchLoading ? "pr-11" : "pr-3"
-                    } ${
-                        isDark
-                            ? "text-zinc-100 placeholder:text-zinc-400"
-                            : "text-zinc-900 placeholder:text-zinc-500"
-                    }`}
+                    placeholder="Cari anime…"
+                    autoComplete="off"
+                    enterKeyHint="search"
                 />
 
-                {searchQuery && !searchLoading && (
+                {searchQuery && (
                     <button
+                        className="site-header-search-clear"
                         type="button"
                         aria-label="Hapus pencarian"
                         onClick={() => {
@@ -71,26 +84,32 @@ export default function DesktopSearch({
                             inputRef.current?.focus();
                             openSearch();
                         }}
-                        className={`absolute right-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-xl cursor-pointer transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 ${
-                            isDark ? "text-zinc-400 hover:text-white" : "text-zinc-500 hover:text-zinc-900"
-                        }`}
                     >
-                        <X size={15} strokeWidth={1.8} aria-hidden="true" />
+                        <X size={15} aria-hidden="true" />
                     </button>
                 )}
-            </label>
+                {hasQuery && (
+                    <button className="site-header-search-submit" type="submit" aria-label="Lihat hasil pencarian">
+                        <ArrowRight size={16} aria-hidden="true" />
+                    </button>
+                )}
+            </form>
 
-            <SearchModal
-                isOpen={isSearchOpen}
-                results={searchResults}
-                query={searchQuery}
-                phase={searchPhase}
-                onClose={onClose}
-                anchorRef={desktopSearchRef}
-                isDark={isDark}
-                onSubmit={onSubmit}
-                searchLoading={searchLoading}
-            />
+            {isSearchOpen && (
+                <SearchModal
+                    results={searchResults}
+                    query={searchQuery}
+                    phase={searchPhase}
+                    onClose={handleClose}
+                    anchorRef={desktopSearchRef}
+                    onSubmit={onSubmit}
+                    onRetry={onRetry}
+                    onRequestLogin={() => {
+                        handleClose();
+                        onRequestLogin();
+                    }}
+                />
+            )}
         </div>
     );
 }

@@ -1,14 +1,14 @@
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
 export default function ProtectedRoute({ children, loadingFallback = null }) {
     const { isLoggedIn, isLoading } = useAuth();
+    const { pathname, search, hash } = useLocation();
 
     // Tunggu dulu sampai auth selesai load dari localStorage
     if (isLoading) return loadingFallback;
 
-    // Kalau belum login → redirect ke 403
-    if (!isLoggedIn) return <Navigate to="/403" replace />;
+    if (!isLoggedIn) return <Navigate to="/403" state={{ from: { pathname, search, hash } }} replace />;
 
     return children;
 }

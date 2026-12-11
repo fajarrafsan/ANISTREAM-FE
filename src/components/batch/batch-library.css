@@ -1,0 +1,282 @@
+.batch-library {
+    --batch-bg: #f7f6f4;
+    --batch-surface: #fff;
+    --batch-inset: #ebe9e6;
+    --batch-line: #dfddda;
+    --batch-text: #18171a;
+    --batch-muted: #5e5b62;
+    --batch-accent: #9e2148;
+    min-height: 75vh;
+    background: var(--batch-bg);
+    color: var(--batch-text);
+    color-scheme: light;
+}
+
+.dark .batch-library {
+    --batch-bg: #121214;
+    --batch-surface: #1b1b1e;
+    --batch-inset: #252429;
+    --batch-line: #333238;
+    --batch-text: #f6f4f5;
+    --batch-muted: #b4b1b7;
+    --batch-accent: #ff9ab3;
+    color-scheme: dark;
+}
+
+.batch-library-shell {
+    width: 100%;
+    max-width: 81.5rem;
+    margin-inline: auto;
+    padding: clamp(1rem, 3vw, 2.5rem) clamp(.75rem, 3vw, 2rem) clamp(2.5rem, 6vw, 5rem);
+}
+
+.batch-library-heading h1 {
+    font: 700 clamp(1.9rem, 4.6vw, 3.25rem)/1.1 var(--font-display);
+    letter-spacing: -.045em;
+}
+
+.batch-library-heading p {
+    margin-top: .45rem;
+    color: var(--batch-muted);
+    font-size: clamp(.82rem, 1.8vw, .94rem);
+    line-height: 1.5;
+}
+
+.batch-library-collection { min-width: 0; scroll-margin-top: 5rem; }
+
+.batch-library-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    margin: clamp(.8rem, 2.2vw, 1.6rem) 0 clamp(.75rem, 1.45vw, 1.15rem);
+    padding-block: .42rem;
+    border-block: 1px solid var(--batch-line);
+}
+
+.batch-library-count { color: var(--batch-muted); font-size: .78rem; font-weight: 620; }
+
+.batch-library-view {
+    display: flex;
+    flex-shrink: 0;
+    border: 1px solid var(--batch-line);
+    border-radius: .35rem;
+    background: var(--batch-surface);
+}
+
+.batch-library-view button {
+    display: grid;
+    width: 2.75rem;
+    min-height: 2.75rem;
+    place-items: center;
+    color: var(--batch-muted);
+    cursor: pointer;
+}
+
+.batch-library-view button:first-child { border-radius: .3rem 0 0 .3rem; }
+.batch-library-view button:last-child { border-radius: 0 .3rem .3rem 0; }
+.batch-library-view button + button { border-left: 1px solid var(--batch-line); }
+.batch-library-view button:hover { color: var(--batch-text); background: var(--batch-inset); }
+.batch-library-view button[aria-pressed="true"] { color: var(--batch-accent); background: var(--batch-inset); }
+.batch-library-view-placeholder {
+    width: calc(5.5rem + 2px);
+    height: calc(2.75rem + 2px);
+    flex-shrink: 0;
+    border-radius: .35rem;
+    background: var(--batch-inset);
+}
+
+.batch-library-items {
+    display: grid;
+    min-width: 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(1.25rem, 2.8vw, 2.25rem) clamp(.65rem, 1.5vw, 1.2rem);
+}
+
+.batch-library-items > li { min-width: 0; }
+
+.batch-entry {
+    display: grid;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: .4rem;
+    border-radius: .44rem;
+    color: var(--batch-text);
+}
+
+.batch-entry-art {
+    position: relative;
+    display: grid;
+    width: 100%;
+    grid-column: 1 / -1;
+    aspect-ratio: 2 / 3;
+    place-items: center;
+    border-radius: .44rem;
+    overflow: hidden;
+    background: var(--batch-inset);
+    color: var(--batch-muted);
+}
+
+.batch-entry-art img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 32%;
+}
+
+.batch-entry-copy { min-width: 0; padding-top: .55rem; }
+.batch-entry-copy h3 {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    font: 675 clamp(.88rem, 1.5vw, 1.03rem)/1.25 var(--font-display);
+}
+
+a.batch-entry:hover h3 { text-decoration: underline; text-underline-offset: .16em; }
+
+.batch-entry-meta {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: .14rem .52rem;
+    margin-top: .24rem;
+    color: var(--batch-muted);
+    font-size: .73rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.batch-entry-score { display: inline-flex; align-items: center; flex-shrink: 0; gap: .26rem; }
+.batch-entry-score svg { color: var(--batch-accent); }
+.batch-entry-genres {
+    margin-top: .23rem;
+    overflow: hidden;
+    color: var(--batch-muted);
+    font-size: .7rem;
+    line-height: 1.4;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.batch-entry-arrow { margin-top: .62rem; color: var(--batch-muted); }
+a.batch-entry:hover .batch-entry-arrow { color: var(--batch-accent); }
+
+.batch-library-items[data-view="list"] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0 1.5rem;
+}
+
+.batch-library-items[data-view="list"] .batch-entry {
+    min-height: 100%;
+    align-items: center;
+    grid-template-columns: clamp(3.25rem, 10vw, 4.25rem) minmax(0, 1fr) auto;
+    gap: .75rem;
+    padding: .55rem .2rem;
+    border-bottom: 1px solid var(--batch-line);
+    border-radius: 0;
+}
+
+.batch-library-items[data-view="list"] .batch-entry-art { grid-column: auto; }
+.batch-library-items[data-view="list"] .batch-entry-copy { padding: 0; }
+.batch-library-items[data-view="list"] .batch-entry-copy h3 { display: block; }
+.batch-library-items[data-view="list"] .batch-entry-arrow { margin-top: 0; }
+
+.batch-library-message {
+    display: grid;
+    justify-items: start;
+    gap: .7rem;
+    padding: clamp(.9rem, 3vw, 1.45rem);
+    border: 1px solid var(--batch-line);
+    border-radius: .45rem;
+    background: var(--batch-surface);
+    color: var(--batch-muted);
+    font-size: .9rem;
+}
+
+.batch-library-message button,
+.batch-library-pagination button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .45rem;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding-inline: .7rem;
+    border: 1px solid var(--batch-line);
+    border-radius: .35rem;
+    background: var(--batch-surface);
+    color: var(--batch-text);
+    font-size: .82rem;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.batch-library-message button:hover, .batch-library-pagination button:hover:not(:disabled) { background: var(--batch-inset); }
+.batch-library-pagination button { padding: 0; }
+.batch-library-pagination button:disabled { opacity: .45; cursor: default; }
+
+.batch-library-pagination {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .4rem;
+    margin-top: clamp(1.4rem, 3.6vw, 2.5rem);
+    color: var(--batch-muted);
+    font-size: .82rem;
+}
+
+.batch-library-page-select { position: relative; min-width: 0; }
+.batch-library-page-select select {
+    min-height: 2.75rem;
+    max-width: 100%;
+    padding: .4rem 2rem .4rem .7rem;
+    appearance: none;
+    border: 1px solid var(--batch-line);
+    border-radius: .35rem;
+    background: var(--batch-surface);
+    color: var(--batch-text);
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.batch-library-page-select svg { position: absolute; inset: calc(50% - 7px) .6rem auto auto; pointer-events: none; }
+.batch-library :is(a, button, select):focus-visible { outline: 2px solid var(--batch-accent); outline-offset: 2px; }
+.batch-library-view button:focus-visible { outline-offset: -3px; }
+
+.batch-library-skeleton .batch-entry-copy > span {
+    display: block;
+    width: 85%;
+    height: .75rem;
+    margin: .15rem 0 .45rem;
+    border-radius: .22rem;
+    background: var(--batch-inset);
+}
+
+.batch-library-skeleton .batch-entry-copy > span:last-child { width: 56%; height: .55rem; }
+.batch-library-skeleton .batch-entry-copy { width: 100%; }
+
+@media (min-width: 31rem) {
+    .batch-library-items { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 49rem) {
+    .batch-library-items { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .batch-library-items[data-view="list"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 67rem) {
+    .batch-library-items { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .batch-library-skeleton .batch-entry-art,
+    .batch-library-skeleton .batch-entry-copy > span,
+    .batch-library-view-placeholder { animation: batch-library-pulse 1.55s ease-in-out infinite alternate; }
+    .batch-entry-art img { transition: filter 160ms ease; }
+    a.batch-entry:hover img { filter: brightness(1.06); }
+}
+
+@keyframes batch-library-pulse { from { opacity: .63; } to { opacity: 1; } }

@@ -1,0 +1,170 @@
+.access-denied-page {
+    --deny-bg: #f7f6f4;
+    --deny-surface: #fff;
+    --deny-inset: #ebe9e6;
+    --deny-line: #dfddda;
+    --deny-text: #18171a;
+    --deny-muted: #5e5b62;
+    --deny-accent: #9e2148;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    min-height: 100vh;
+    min-height: 100svh;
+    background: var(--deny-bg);
+    color: var(--deny-text);
+}
+
+.dark .access-denied-page {
+    --deny-bg: #121214;
+    --deny-surface: #1b1b1e;
+    --deny-inset: #252429;
+    --deny-line: #35343a;
+    --deny-text: #f6f4f5;
+    --deny-muted: #b4b1b7;
+    --deny-accent: #ff9ab3;
+}
+
+.access-denied-shell {
+    width: 100%;
+    max-width: 81.5rem;
+    margin-inline: auto;
+    padding-inline: clamp(1rem, 3vw, 2rem);
+}
+
+.access-denied-masthead { border-bottom: 1px solid var(--deny-line); }
+.access-denied-masthead .access-denied-shell { display: flex; align-items: center; min-height: clamp(3.75rem, 6vw, 4.25rem); }
+
+.access-denied-brand {
+    --rafsa-mark-size: 2rem;
+    --rafsa-wordmark-size: .89rem;
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    border-radius: .35rem;
+}
+
+.access-denied-layout {
+    display: grid;
+    align-content: center;
+    align-items: center;
+    gap: clamp(1.75rem, 6vw, 5rem);
+    padding-block: clamp(1.85rem, 6vw, 5rem);
+}
+
+.access-denied-copy { min-width: 0; }
+
+.access-denied-copy h1 {
+    font: 700 clamp(2.65rem, 7.3vw, 5.65rem)/1.02 var(--font-display);
+    letter-spacing: -.047em;
+    text-wrap: balance;
+}
+
+.access-denied-copy h1:focus { outline: none; }
+.access-denied-copy p {
+    max-width: 34ch;
+    margin-top: clamp(.68rem, 1.5vw, 1.15rem);
+    color: var(--deny-muted);
+    font-size: clamp(.92rem, 1.8vw, 1.12rem);
+    line-height: 1.55;
+}
+
+.access-denied-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-top: clamp(1.25rem, 2.8vw, 2rem);
+}
+
+.access-denied-actions :is(button, a) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .55rem;
+    min-height: 2.8rem;
+    padding-inline: .85rem;
+    border: 1px solid transparent;
+    border-radius: .37rem;
+    font-size: .82rem;
+    font-weight: 720;
+}
+
+.access-denied-actions svg { flex: 0 0 auto; }
+
+.access-denied-actions .access-denied-primary {
+    min-width: 6.5rem;
+    background: var(--deny-accent);
+    color: var(--deny-bg);
+}
+
+.access-denied-actions .access-denied-primary:hover:not(:disabled) { filter: brightness(.9); }
+button.access-denied-primary:not(:disabled) { cursor: pointer; }
+button.access-denied-primary:disabled { opacity: .55; cursor: wait; }
+
+.access-denied-actions .access-denied-home {
+    border-color: var(--deny-line);
+    background: var(--deny-surface);
+    color: var(--deny-text);
+}
+
+.access-denied-actions .access-denied-home:hover { background: var(--deny-inset); }
+.access-denied-page :is(a, button):focus-visible { outline: 2px solid var(--deny-accent); outline-offset: 3px; }
+
+.access-denied-frame {
+    width: min(100%, 35rem);
+    min-width: 0;
+    padding: clamp(.42rem, 1.18vw, .8rem);
+    border: 1px solid var(--deny-line);
+    border-radius: .7rem;
+    background: var(--deny-surface);
+}
+
+.access-denied-screen {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    aspect-ratio: 16 / 9;
+    border: 1px solid #38343c;
+    border-radius: .42rem;
+    background: #201d23;
+}
+
+.access-denied-screen::before {
+    position: absolute;
+    z-index: -1;
+    inset: 7% 5%;
+    border: 1px solid #e7b4c12e;
+    border-radius: .2rem;
+    content: "";
+}
+
+.access-denied-screen::after {
+    position: absolute;
+    z-index: -1;
+    inset: -9% -22% -19% 18%;
+    background: #392d38;
+    -webkit-mask: url("/brand/rafsanime-mark.png") center / contain no-repeat;
+    mask: url("/brand/rafsanime-mark.png") center / contain no-repeat;
+    transform: rotate(-9deg);
+    content: "";
+}
+
+.access-denied-lock {
+    display: grid;
+    width: clamp(3.45rem, 10vw, 6.55rem);
+    aspect-ratio: 1;
+    place-items: center;
+    border: 1px solid #ffacc95e;
+    border-radius: clamp(.5rem, 2vw, 1rem);
+    background: #2b222b;
+    color: #ffafc8;
+}
+
+.access-denied-lock svg { width: 43%; height: 43%; }
+
+@media (min-width: 44rem) {
+    .access-denied-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
+    .access-denied-frame { justify-self: end; }
+    .access-denied-screen { aspect-ratio: 16 / 11; }
+}

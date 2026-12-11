@@ -1,67 +1,58 @@
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { api } from "../api/axios";
 import { mapSearchAnimeList } from "../mappers/AnimeMapper";
 
+const idle = { phase: "idle", results: [] };
+
 export default function useAnimeSearch() {
-    const [results, setResults] = useState([]);
-    const [error, setError] = useState(null);
     const [query, setQueryState] = useState("");
     const [isOpen, setIsOpen] = useState(false);
-    const [phase, setPhase] = useState("idle"); // idle | loading | results | error
-
+    const [preview, setPreview] = useState(idle);
     const abortRef = useRef(null);
-    const requestIdRef = useRef(0);
-    const lastSearchedRef = useRef("");
+    const keywordRef = useRef("");
+
+    const cancelSearch = useCallback(() => {
+        abortRef.current?.abort();
+        abortRef.current = null;
+    }, []);
+
+    useEffect(() => cancelSearch, [cancelSearch]);
 
     const setQuery = useCallback((value) => {
         setQueryState(value);
-        if (!value.trim()) {
-            abortRef.current?.abort();
-            setPhase("idle");
-            setResults([]);
-            setError(null);
-            lastSearchedRef.current = "";
-        } else if (value.trim() !== lastSearchedRef.current) {
-            abortRef.current?.abort();
-            setPhase("idle");
-            setResults([]);
-            setError(null);
-        }
-    }, []);
+        const trimmed = value.trim();
+        if (trimmed === keywordRef.current) return;
+        keywordRef.current = trimmed;
+        cancelSearch();
+        setPreview(idle);
+    }, [cancelSearch]);
 
     const openSearch = useCallback(() => {
         setIsOpen(true);
     }, []);
 
     const closeSearch = useCallback(() => {
-        abortRef.current?.abort();
-        abortRef.current = null;
+        cancelSearch();
+        setPreview((current) => current.phase === "loading" ? idle : current);
         setIsOpen(false);
-    }, []);
+    }, [cancelSearch]);
 
     const resetSearch = useCallback(() => {
-        abortRef.current?.abort();
-        abortRef.current = null;
-        lastSearchedRef.current = "";
+        cancelSearch();
+        keywordRef.current = "";
         setQueryState("");
-        setResults([]);
-        setError(null);
-        setPhase("idle");
+        setPreview(idle);
         setIsOpen(false);
-    }, []);
+    }, [cancelSearch]);
 
     const searchAnime = useCallback(async (keyword) => {
         const trimmed = keyword.trim();
-        if (!trimmed) return;
+        if (trimmed.length < 2 || trimmed !== keywordRef.current) return;
 
-        abortRef.current?.abort();
+        cancelSearch();
         const controller = new AbortController();
         abortRef.current = controller;
-        const requestId = ++requestIdRef.current;
-
-        setIsOpen(true);
-        setPhase("loading");
-        setError(null);
+        setPreview({ phase: "loading", results: [] });
 
         try {
             const response = await api.get("/anime/search", {
@@ -69,34 +60,20 @@ export default function useAnimeSearch() {
                 signal: controller.signal,
             });
 
-            if (requestId !== requestIdRef.current) return;
+            if (controller.signal.aborted) return;
 
             const list = response.data?.data?.animeList ?? [];
-            const mapped = mapSearchAnimeList(list);
-            lastSearchedRef.current = trimmed;
-            setResults(mapped);
-            setPhase("results");
-        } catch (err) {
-            if (controller.signal.aborted || requestId !== requestIdRef.current) return;
-
-            setError(
-                err.response?.data?.message ||
-                err.message ||
-                "Gagal mencari anime"
-            );
-            setResults([]);
-            setPhase("error");
+            setPreview({ phase: "results", results: mapSearchAnimeList(list) });
+        } catch {
+            if (!controller.signal.aborted) setPreview({ phase: "error", results: [] });
         }
-    }, []);
+    }, [cancelSearch]);
 
     return {
         query,
         setQuery,
-        results,
-        loading: phase === "loading",
-        error,
         isOpen,
-        phase,
+        ...preview,
         openSearch,
         searchAnime,
         closeSearch,

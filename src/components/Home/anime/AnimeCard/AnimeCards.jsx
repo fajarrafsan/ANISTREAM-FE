@@ -1,139 +1,101 @@
-import { motion, AnimatePresence } from "motion/react";
-import { useAnimeCard } from "./useAnimeCard";
-import { useCanHover } from "./useCanHover";
-import { useMotionSafe, cardShellVariants, mobileBackdropVariants, motionTransition, cardSpring } from "./animeCardMotion";
-import AnimeCardImage from "./AnimeCardImage";
-import AnimeCardPanel from "./AnimeCardPanel";
-import { useTheme } from "../../../../context/ThemeContext";
-import { useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { Bookmark, Film, Play, Star } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { useAuth } from "../../../../context/AuthContext";
+import { useAuthModalActions } from "../../../../context/AuthModalContext";
+import { useWishlist } from "../../../../context/WishlistContext";
+import useToast from "../../../../hooks/useToast";
+import { getEpisodeNumber } from "../../../../utils/relatedUtils";
 
-export default function AnimeCards({
-    anime,
-    index,
-    activeCardId,
-    setActiveCardId,
-}) {
-    const { theme } = useTheme();
-    const isDark = theme === "dark";
-    const isOngoing = anime.status === "ONGOING";
+function Poster({ src }) {
+    const [failed, setFailed] = useState(false);
+
+    return src && !failed
+        ? <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />
+        : <Film size={32} aria-hidden="true" />;
+}
+
+export default function AnimeCards({ anime }) {
     const navigate = useNavigate();
-    const canHover = useCanHover();
-    const reducedMotion = useMotionSafe();
+    const toast = useToast();
+    const { isLoggedIn, isLoading: authLoading } = useAuth();
+    const { openModal } = useAuthModalActions();
+    const { toggleWishlist, isWishlisted, isLoading } = useWishlist();
+    const { animeId, title, image, rating, status, episode, episodeId } = anime;
+    const slug = animeId ? encodeURIComponent(animeId) : "";
+    const isBookmarked = Boolean(animeId && isWishlisted(animeId));
+    const isSaving = Boolean(animeId && isLoading(animeId));
+    const episodeNumber = getEpisodeNumber(episode || "");
+    const isOngoing = status === "ONGOING";
+    const episodePath = isOngoing && episodeId
+        ? `/episode/${encodeURIComponent(episodeId)}`
+        : null;
+    const episodeLabel = episodeNumber ? (isOngoing ? `Ep ${episodeNumber}` : `${episodeNumber} episode`) : "";
 
-    const {
-        isHovered,
-        isElevated,
-        wrapperRef,
-        handleMouseEnter,
-        handleMouseLeave,
-    } = useAnimeCard();
-
-    const animeKey = anime.id ?? anime.animeId ?? index;
-    const isTappedOpen = activeCardId === animeKey;
-    const isExpanded = canHover ? isHovered : isTappedOpen;
-
-    const handlePlay = () => {
-        navigate(`/anime/detail/${anime.animeId}`);
+    const handleBookmark = () => {
+        if (!isLoggedIn) {
+            toast.warning("Silakan login terlebih dahulu untuk menyimpan anime.", 3000);
+            openModal();
+            return;
+        }
+        toggleWishlist(anime);
     };
 
-    const handleToggleTap = (e) => {
-        if (canHover) return;
-        e.stopPropagation();
-        setActiveCardId(isTappedOpen ? null : animeKey);
+    const handleWatch = (event) => {
+        if (
+            isLoggedIn || event.defaultPrevented || event.button !== 0 ||
+            event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
+        ) return;
+
+        event.preventDefault();
+        if (authLoading) return;
+        toast.warning("Silakan login terlebih dahulu untuk menonton.", 3000);
+        openModal({ redirectAction: () => navigate(episodePath) });
     };
 
-    const shellState = isExpanded ? "expanded" : "rest";
+    const content = (
+        <>
+            <div className="home-anime-poster">
+                <Poster key={image} src={image} />
+            </div>
+            <h3 title={title}>{title}</h3>
+        </>
+    );
 
     return (
-        <div
-            ref={wrapperRef}
-            className="relative overflow-visible"
-            style={{ zIndex: isElevated || isExpanded ? 80 : 1 }}
-            onMouseEnter={canHover ? handleMouseEnter : undefined}
-            onMouseLeave={canHover ? handleMouseLeave : undefined}
-        >
-            <AnimatePresence>
-                {!canHover && isExpanded && (
-                    <motion.div
-                        key="backdrop"
-                        variants={mobileBackdropVariants}
-                        initial="hidden"
-                        animate="visible"
-                        exit="exit"
-                        className="fixed inset-0 z-[70] bg-black/50 backdrop-blur-[3px]"
-                        onClick={() => setActiveCardId(null)}
-                        aria-hidden="true"
-                    />
+        <article className="home-anime-card">
+            {slug ? (
+                <Link className="home-anime-detail" to={`/anime/detail/${slug}`}>{content}</Link>
+            ) : (
+                <div className="home-anime-detail">{content}</div>
+            )}
+            {slug && (
+                <button
+                    className="home-anime-bookmark"
+                    type="button"
+                    aria-label={`Wishlist ${title}`}
+                    aria-pressed={isBookmarked}
+                    title={isBookmarked ? "Hapus dari wishlist" : "Simpan ke wishlist"}
+                    onClick={handleBookmark}
+                    disabled={isSaving || authLoading}
+                >
+                    <Bookmark size={18} fill={isBookmarked ? "currentColor" : "none"} aria-hidden="true" />
+                </button>
+            )}
+            <div className="home-anime-card-meta">
+                {episodePath && (
+                    <Link to={episodePath} onClick={handleWatch} className="home-anime-episode" aria-label={episodeNumber ? `Tonton ${title} episode ${episodeNumber}` : `Tonton ${title}`}>
+                        <Play size={12} fill="currentColor" aria-hidden="true" /> {episodeLabel || "Tonton"}
+                    </Link>
                 )}
-            </AnimatePresence>
-
-            {/* Ambient glow */}
-            <motion.div
-                className="pointer-events-none absolute -inset-2 rounded-[1.25rem] blur-2xl"
-                animate={{
-                    opacity: isExpanded ? 0.85 : 0,
-                    scale: isExpanded ? 1 : 0.92,
-                }}
-                transition={motionTransition(reducedMotion, cardSpring)}
-                style={{
-                    background:
-                        "radial-gradient(ellipse at 50% 80%, rgba(255,30,86,0.28) 0%, transparent 65%)",
-                }}
-            />
-
-            <motion.article
-                layout={!reducedMotion}
-                variants={cardShellVariants}
-                initial="rest"
-                animate={shellState}
-                transition={motionTransition(reducedMotion, cardSpring)}
-                className={`relative aspect-[2/3] rounded-2xl overflow-hidden cursor-pointer group/card ${isExpanded ? "max-sm:z-[80]" : ""} ${
-                    isDark ? "bg-[#08080d]" : "bg-zinc-100"
-                }`}
-                style={{
-                    border: isExpanded
-                        ? "1px solid rgba(255,30,86,0.4)"
-                        : isDark
-                            ? "1px solid rgba(255,255,255,0.08)"
-                            : "1px solid rgba(0,0,0,0.07)",
-                }}
-                onClick={!canHover ? handleToggleTap : undefined}
-                aria-label={`${anime.title}${isExpanded ? ", detail terbuka" : ""}`}
-            >
-                {/* Premium edge shine */}
-                <div
-                    className="pointer-events-none absolute inset-0 rounded-2xl z-[1]"
-                    style={{
-                        background:
-                            "linear-gradient(135deg, rgba(255,255,255,0.08) 0%, transparent 40%, transparent 60%, rgba(255,30,86,0.06) 100%)",
-                    }}
-                />
-
-                {/* Corner accents */}
-                <div className="pointer-events-none absolute top-0 left-0 w-5 h-5 border-l border-t border-white/15 rounded-tl-2xl z-[2]" />
-                <div className="pointer-events-none absolute top-0 right-0 w-5 h-5 border-r border-t border-white/15 rounded-tr-2xl z-[2]" />
-
-                <AnimeCardImage
-                    anime={anime}
-                    isExpanded={isExpanded}
-                    isOngoing={isOngoing}
-                    isDark={isDark}
-                    canHover={canHover}
-                    reducedMotion={reducedMotion}
-                />
-
-                <AnimatePresence mode="wait">
-                    {isExpanded && (
-                        <AnimeCardPanel
-                            key="panel"
-                            anime={anime}
-                            isDark={isDark}
-                            onPlay={handlePlay}
-                            reducedMotion={reducedMotion}
-                        />
-                    )}
-                </AnimatePresence>
-            </motion.article>
-        </div>
+                {!episodePath && episodeLabel && <span>{episodeLabel}</span>}
+                {Number(rating) > 0 && (
+                    <span className="home-anime-score" aria-label={`Skor ${rating} dari 10`}>
+                        <Star size={12} aria-hidden="true" />
+                        {rating}
+                    </span>
+                )}
+            </div>
+        </article>
     );
 }

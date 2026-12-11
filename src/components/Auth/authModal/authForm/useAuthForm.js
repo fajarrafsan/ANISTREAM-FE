@@ -1,105 +1,68 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { validate } from "../../../../validations/validate";
 import useRegister from "../../../../hooks/useRegister";
 import useLogin from "../../../../hooks/useLogin";
-import useToast from "../../../../hooks/useToast";
-import { useAuth } from "../../../../context/AuthContext";
 
-export default function useAuthForm(activeTab, onSuccess, onChange) {
-    const { register, loading: registerLoading, error: registerError } = useRegister();
-    const { login, loading: loginLoading, error: loginError } = useLogin();
-    const { login: contextLogin } = useAuth();
-    const toast = useToast();
-
+export default function useAuthForm(activeTab, onSuccess, onRegistered, initialEmail = "") {
+    const { register, loading: registerLoading } = useRegister();
+    const { login, loading: loginLoading } = useLogin();
     const [errors, setErrors] = useState({});
-    const [fields, setFields] = useState({ username: "", email: "", password: "", confirmPassword: "" });
-    const [submitError, setSubmitError] = useState("");
+    const [fields, setFields] = useState({ username: "", email: initialEmail, password: "", confirmPassword: "" });
+    const [currentError, setSubmitError] = useState("");
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirm, setShowConfirm] = useState(false);
     const [isErrorVisible, setIsErrorVisible] = useState(false);
-    const [isTransitioning, setIsTransitioning] = useState(false);
-    const hasMountedRef = useRef(false);
-
+    const mounted = useRef(true);
     const loading = registerLoading || loginLoading;
-    const currentError = submitError || (activeTab === "register" ? registerError : loginError);
 
-    useEffect(() => {
-        if (!hasMountedRef.current) {
-            hasMountedRef.current = true;
-            return undefined;
-        }
+    useLayoutEffect(() => {
+        mounted.current = true;
+        return () => { mounted.current = false; };
+    }, []);
 
-        setIsTransitioning(true);
-        const timer = setTimeout(() => {
-
-            setFields({ username: "", email: "", password: "", confirmPassword: "" });
-            setSubmitError("");
-            setIsErrorVisible(false);
-            setErrors({});
-            setShowPassword(false);
-            setShowConfirm(false);
-            setIsTransitioning(false);
-        }, 300);
-        return () => clearTimeout(timer);
-    }, [activeTab]);
-
-    const setField = (key) => (e) => {
-        setFields((prev) => ({ ...prev, [key]: e.target.value }));
-        setErrors((prev) => ({ ...prev, [key]: "" }));
+    const setField = (key) => (event) => {
+        setFields((previous) => ({ ...previous, [key]: event.target.value }));
+        setErrors((previous) => ({ ...previous, [key]: "" }));
         setSubmitError("");
         setIsErrorVisible(false);
     };
 
-    const handleSubmit = async (e) => {
-        e.preventDefault();
+    async function handleSubmit(event) {
+        event.preventDefault();
+        if (loading) return;
         setSubmitError("");
         setIsErrorVisible(false);
 
-        const errs = validate(activeTab, fields);
-        if (Object.keys(errs).length > 0) {
-            setErrors(errs);
+        const form = { ...fields, username: fields.username.trim(), email: fields.email.trim() };
+        const issues = validate(activeTab, form);
+        setErrors(issues);
+        const [firstInvalid] = Object.keys(issues);
+        if (firstInvalid) {
+            event.currentTarget.elements.namedItem(firstInvalid)?.focus();
             return;
         }
 
         try {
             if (activeTab === "register") {
-                const result = await register({
-                    username: fields.username,
-                    email: fields.email,
-                    password: fields.password
-                });
-                const data = result?.data ?? result;
-
-                setFields({ username: "", email: "", password: "", confirmPassword: "" });
-                toast.success(`Selamat! Akun ${data.email} berhasil dibuat.`, 3000);
-
-                setTimeout(() => {
-                    onChange("login");
-                    toast.info("Silakan masuk dengan akun Anda", 2000);
-                }, 1000);
-
+                await register({ username: form.username, email: form.email, password: form.password });
+                if (!mounted.current) return;
+                onRegistered(form.email);
             } else {
-                const result = await login({
-                    email: fields.email,
-                    password: fields.password
-                });
-
-                contextLogin(result?.data);
-
-                setFields({ username: "", email: "", password: "", confirmPassword: "" });
-                toast.success(`Selamat datang kembali! 👋`, 3000);
-
-                setTimeout(() => {
-                    onSuccess?.(result?.data);
-                }, 500);
+                const result = await login({ email: form.email, password: form.password });
+                if (!mounted.current) return;
+                if (!result?.data) throw new Error("Sesi masuk belum tersedia.");
+                onSuccess(result.data);
             }
         } catch (error) {
-            const errorMsg = error.response?.data?.errors || error.message || "Terjadi kesalahan";
-            setSubmitError(errorMsg);
+            if (!mounted.current) return;
+            const detail = error.response?.data?.errors || error.response?.data?.message;
+            const message = typeof detail === "string" ? detail : activeTab === "register"
+                ? "Pendaftaran belum berhasil. Coba lagi."
+                : "Belum bisa masuk. Coba lagi.";
+            setSubmitError(message);
             setIsErrorVisible(true);
-            toast.error(errorMsg, 3000);
         }
-    };
+    }
 
     return {
         fields,
@@ -107,7 +70,6 @@ export default function useAuthForm(activeTab, onSuccess, onChange) {
         loading,
         currentError,
         isErrorVisible,
-        isTransitioning,
         showPassword,
         showConfirm,
         setField,

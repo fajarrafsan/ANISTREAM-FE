@@ -1,0 +1,29 @@
+.rafs-logo {
+  --rafsa-logo-ink: #ac244e;
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  color: #2b1d2a;
+}
+
+.dark .rafs-logo, .rafs-logo-reversed {
+  --rafsa-logo-ink: #ffb0c9;
+  color: #fff3f9;
+}
+
+.rafs-logo-mark {
+  display: block;
+  flex: 0 0 auto;
+  width: var(--rafsa-mark-size, 2.2rem);
+  aspect-ratio: 1;
+  background-color: var(--rafsa-logo-ink);
+  -webkit-mask: url("/brand/rafsanime-mark.png") center / contain no-repeat;
+  mask: url("/brand/rafsanime-mark.png") center / contain no-repeat;
+}
+
+.rafs-logo-wordmark {
+  font: 730 var(--rafsa-wordmark-size, 1.12rem)/1 var(--font-display);
+  letter-spacing: .035em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}

@@ -1,4 +1,5 @@
-import { useRef, useEffect, useCallback } from "react";
+import { useRef, useEffect } from "react";
+import { ArrowRight, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import useSearchHistory from "../../hooks/useSearchHistory";
@@ -7,36 +8,30 @@ import ErrorState from "./sections/ErrorState";
 import EmptyState from "./sections/EmptyState";
 import HistorySection from "./sections/HistorySection";
 import ResultsSection from "./sections/ResultsSection";
+import "./search-modal.css";
 
 export default function SearchModal({
-    isOpen,
     results,
     phase,
     query,
     onClose,
-    isDark,
     anchorRef,
     onSubmit,
-    searchLoading,
+    onRetry,
+    onRequestLogin,
     isMobile = false,
 }) {
     const modalRef = useRef(null);
     const navigate = useNavigate();
-    const { isLoggedIn } = useAuth();
+    const { isLoggedIn, isLoading: authLoading } = useAuth();
     const { history, historyLoading, saveHistory, deleteOne, deleteAll } =
         useSearchHistory();
 
-    const handleClose = useCallback(() => {
-        onClose?.();
-    }, [onClose]);
-
     useEffect(() => {
-        if (!isOpen) return;
-
         const handleKeyDown = (e) => {
-            if (e.key === "Escape") {
+            if (e.key === "Escape" && !e.defaultPrevented) {
                 e.preventDefault();
-                handleClose();
+                onClose();
             }
         };
 
@@ -44,13 +39,14 @@ export default function SearchModal({
             const insideModal = modalRef.current?.contains(e.target);
             const insideAnchor = anchorRef?.current?.contains(e.target);
             if (!insideModal && !insideAnchor) {
-                handleClose();
+                onClose();
             }
         };
 
         document.addEventListener("keydown", handleKeyDown);
         document.addEventListener("pointerdown", handlePointerDown, true);
 
+        const previousOverflow = document.body.style.overflow;
         if (isMobile) {
             document.body.style.overflow = "hidden";
         }
@@ -59,125 +55,104 @@ export default function SearchModal({
             document.removeEventListener("keydown", handleKeyDown);
             document.removeEventListener("pointerdown", handlePointerDown, true);
             if (isMobile) {
-                document.body.style.overflow = "";
+                document.body.style.overflow = previousOverflow;
             }
         };
-    }, [isOpen, handleClose, anchorRef, isMobile]);
+    }, [onClose, anchorRef, isMobile]);
 
-    if (!isOpen) return null;
+    const keyword = query.trim();
 
-    const showHistory = phase === "idle";
-    const showResults = phase === "results" && results.length > 0;
-    const isEmpty = phase === "results" && results.length === 0;
-    const isLoading = phase === "loading";
-    const hasError = phase === "error";
+    function focusSearchInput() {
+        anchorRef.current?.querySelector('input[type="search"]')?.focus({ preventScroll: true });
+    }
 
     const handleSelectAnime = (anime) => {
         if (!anime?.animeId) return;
-        if (isLoggedIn) {
-            saveHistory({
-                keyword: query || anime.title,
-                animeId: anime.animeId,
-                title: anime.title,
-                poster: anime.poster ?? null,
-                type: anime.type ?? null,
-            });
-        }
-        handleClose();
-        navigate(`/anime/detail/${anime.animeId}`);
+        saveHistory({
+            keyword,
+            animeId: anime.animeId,
+            title: anime.title,
+            poster: anime.poster ?? null,
+            type: anime.type ?? null,
+        });
+        handleSelectHistory(anime);
     };
 
     const handleSelectHistory = (item) => {
         if (!item?.animeId) return;
-        handleClose();
-        navigate(`/anime/detail/${item.animeId}`);
+        onClose();
+        navigate(`/anime/detail/${encodeURIComponent(item.animeId)}`);
     };
+
+    function renderBody() {
+        if (authLoading) return <p className="search-panel-note" role="status">Memuat sesi…</p>;
+        if (!isLoggedIn) {
+            return (
+                <div className="search-panel-guest">
+                    <div>
+                        <h2>Cari anime</h2>
+                        <p>Masuk untuk mencari anime dan melihat riwayat.</p>
+                    </div>
+                    <button type="button" className="search-panel-login" onClick={onRequestLogin}>Masuk</button>
+                </div>
+            );
+        }
+        if (!keyword) {
+            return (
+                <HistorySection
+                    history={history}
+                    historyLoading={historyLoading}
+                    onSelectHistory={handleSelectHistory}
+                    onDeleteOne={deleteOne}
+                    onDeleteAll={deleteAll}
+                    onRestoreFocus={focusSearchInput}
+                />
+            );
+        }
+        if (keyword.length < 2) return <p className="search-panel-note" role="status">Ketik minimal 2 karakter untuk melihat saran.</p>;
+        if (phase === "error") {
+            return <ErrorState onRetry={() => {
+                focusSearchInput();
+                onRetry();
+            }} />;
+        }
+        if (phase !== "results") return <LoadingState />;
+        if (!results.length) return <EmptyState />;
+        return <ResultsSection results={results} query={keyword} onSelectAnime={handleSelectAnime} />;
+    }
+
+    const showFullResults = isLoggedIn && Boolean(keyword) && !authLoading;
 
     return (
         <>
             {isMobile && (
                 <div
-                    className="fixed inset-0 z-40 bg-black/50 backdrop-blur-[2px]"
-                    onClick={handleClose}
+                    className="site-header-search-backdrop"
+                    onClick={onClose}
                     aria-hidden="true"
                 />
             )}
 
             <div
                 ref={modalRef}
-                role="dialog"
-                aria-modal="true"
-                aria-label="Pencarian anime"
-                className={`
-                    fixed z-50 flex flex-col
-                    left-3 right-3 top-[4.5rem] max-h-[min(70vh,520px)]
-                    md:absolute md:top-full md:mt-2 md:left-auto md:right-0
-                    md:w-[min(440px,calc(100vw-2rem))] md:max-h-[480px]
-                    rounded-2xl overflow-hidden border
-                    ${isDark
-                        ? "bg-[#101017] border-white/10"
-                        : "bg-white border-slate-200 shadow-xl"
-                    }
-                `}
-                style={{
-                    boxShadow: isDark
-                        ? "0 25px 50px -12px rgba(0,0,0,0.9), 0 0 40px rgba(255,30,86,0.08)"
-                        : "0 25px 50px -12px rgba(0,0,0,0.15)",
-                }}
+                role={isMobile ? undefined : "dialog"}
+                aria-label={isMobile ? undefined : "Pencarian anime"}
+                className="site-header-search-popup"
+                data-mobile={isMobile}
             >
-                {/* Hint bar */}
-                <div className={`flex items-center justify-between px-4 py-2 border-b shrink-0 ${
-                    isDark ? "border-white/[0.06] bg-white/[0.02]" : "border-black/[0.05] bg-black/[0.02]"
-                }`}>
-                    <p className={`text-[10px] font-medium ${isDark ? "text-white/40" : "text-gray-500"}`}>
-                        {searchLoading
-                            ? "Sedang mencari..."
-                            : query.trim()
-                                ? `Ketik Enter untuk cari "${query.trim()}"`
-                                : "Riwayat pencarian atau ketik keyword"}
-                    </p>
-                    <button
-                        type="button"
-                        onClick={handleClose}
-                        className={`text-[10px] font-semibold px-2 py-1 rounded-md cursor-pointer ${
-                            isDark ? "text-white/50 hover:text-white hover:bg-white/[0.06]" : "text-gray-500 hover:bg-black/[0.04]"
-                        }`}
-                    >
-                        Tutup
+                <div className="search-panel-body">{renderBody()}</div>
+                {!isMobile && (
+                    <button type="button" className="search-panel-close" aria-label="Tutup pencarian" onClick={onClose}>
+                        <X size={16} aria-hidden="true" />
                     </button>
-                </div>
-
-                <div className="flex flex-col min-h-0 flex-1 overflow-hidden">
-                    {isLoading && <LoadingState isDark={isDark} />}
-
-                    {hasError && !isLoading && (
-                        <ErrorState isDark={isDark} onRetry={() => onSubmit?.()} />
-                    )}
-
-                    {isEmpty && !isLoading && <EmptyState isDark={isDark} />}
-
-                    {showHistory && !isLoading && (
-                        <HistorySection
-                            isDark={isDark}
-                            isLoggedIn={isLoggedIn}
-                            history={history}
-                            historyLoading={historyLoading}
-                            onSelectHistory={handleSelectHistory}
-                            onDeleteOne={deleteOne}
-                            onDeleteAll={deleteAll}
-                        />
-                    )}
-
-                    {showResults && !isLoading && (
-                        <ResultsSection
-                            isDark={isDark}
-                            results={results}
-                            query={query}
-                            onSelectAnime={handleSelectAnime}
-                            onClose={handleClose}
-                        />
-                    )}
-                </div>
+                )}
+                {showFullResults && (
+                    <div className="search-panel-footer">
+                        <button type="button" onClick={onSubmit}>
+                            Lihat semua hasil <ArrowRight size={16} aria-hidden="true" />
+                        </button>
+                    </div>
+                )}
             </div>
         </>
     );

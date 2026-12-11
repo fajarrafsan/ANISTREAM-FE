@@ -1,32 +1,35 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import { getBatchListApi, getBatchDetailApi } from "../api/batchApi";
 
-export function useBatchList(page = 1) {
-    const [items, setItems] = useState([]);
-    const [pagination, setPagination] = useState(null);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(null);
+const pendingList = { items: [], pagination: null, loading: true, error: null };
 
-    const fetchList = useCallback(async () => {
-        setLoading(true);
-        setError(null);
-        try {
-            const res = await getBatchListApi(page);
-            setItems(res?.data ?? []);
-            setPagination(res?.pagination ?? null);
-        } catch (err) {
-            setError("Gagal memuat daftar batch.");
-            console.warn("[useBatchList]", err.message);
-        } finally {
-            setLoading(false);
-        }
-    }, [page]);
+export function useBatchList(page = 1) {
+    const [result, setResult] = useState(null);
+    const [attempt, setAttempt] = useState(0);
 
     useEffect(() => {
-        fetchList();
-    }, [fetchList]);
+        const controller = new AbortController();
 
-    return { items, pagination, loading, error, refetch: fetchList };
+        async function load() {
+            try {
+                const response = await getBatchListApi(page, controller.signal);
+                if (!Array.isArray(response?.data)) throw new Error("Data batch tidak valid.");
+                if (!controller.signal.aborted) {
+                    setResult({ page, attempt, items: response.data, pagination: response.pagination ?? null, loading: false, error: null });
+                }
+            } catch {
+                if (!controller.signal.aborted) {
+                    setResult({ ...pendingList, page, attempt, loading: false, error: "Daftar batch belum bisa dimuat." });
+                }
+            }
+        }
+
+        load();
+        return () => controller.abort();
+    }, [page, attempt]);
+
+    const current = result?.page === page && result.attempt === attempt ? result : pendingList;
+    return { ...current, refetch: () => setAttempt((previous) => previous + 1) };
 }
 
 export function useBatchDetail(batchId) {

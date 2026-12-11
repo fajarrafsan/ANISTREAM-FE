@@ -1,147 +1,153 @@
-import { useState, useMemo } from "react";
-import { useLocation } from "react-router-dom";
-import { useTheme } from "../../../context/ThemeContext";
-import RelatedHeader from "./RelatedHeader";
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { LocateFixed, Search, X } from "lucide-react";
+import { useParams } from "react-router-dom";
+import { getDetailEpisodeNumber } from "../../../utils/animeDetailUtils";
+import { cleanEpisodeTitle, normalizeEpisodeId } from "../../../utils/relatedUtils";
 import EpisodeCard from "./EpisodeCard";
-import ScrollPaddles from "./ScrollPaddles";
-import useEpisodeScroll from "./hooks/useEpisodeScroll";
-import useActiveEpisode from "./hooks/useActiveEpisode";
+import "./watch-episodes.css";
 
-export default function RelatedEpisodes({ episodes = [], currentEpisodeId }) {
-    const { theme } = useTheme();
-    const isDark = theme === "dark";
+const EMPTY = [];
 
-    const location = useLocation();
-    const pathSegment = location.pathname.split("/episode/")[1] || "";
-    const effectiveEpisodeId = currentEpisodeId || pathSegment;
+function collectEpisodes(episodes, currentId) {
+    const records = new Map();
+    const currentSeries = currentId.replace(/-episode-.*$/, "");
 
-    const [viewMode, setViewMode] = useState("carousel");
-    const [searchQuery, setSearchQuery] = useState("");
-    const { activeIndex, handleEpisodeClick } = useActiveEpisode(episodes, effectiveEpisodeId);
-    const { scrollRef, canScrollLeft, canScrollRight, scrollBy } = useEpisodeScroll(episodes, effectiveEpisodeId);
+    episodes.forEach((episode, index) => {
+        if (!episode) return;
 
-    const hasEpisodes = episodes.length > 0;
+        const resolvedId = episode.episodeId || episode.slug || episode.href?.match(/(?:^|\/)episode\/([^/?#]+)/i)?.[1];
+        const id = typeof resolvedId === "string" ? resolvedId.trim() : "";
+        const key = normalizeEpisodeId(id);
+        const originalTitle = String(episode.title ?? "").trim() || "Episode";
+        const sameSeries = key && key.replace(/-episode-.*$/, "") === currentSeries;
+        const shortTitle = cleanEpisodeTitle(originalTitle);
 
-    // Filter episodes by search query (e.g. number or title)
-    const displayedEpisodes = useMemo(() => {
-        if (!searchQuery.trim()) return episodes;
-        const q = searchQuery.toLowerCase().trim();
-        return episodes.filter((ep) => (ep.title || "").toLowerCase().includes(q));
-    }, [episodes, searchQuery]);
+        records.set(key || index, {
+            key: key || index,
+            id,
+            isCurrent: Boolean(key && key === currentId),
+            title: sameSeries ? shortTitle : originalTitle,
+            originalTitle,
+            number: getDetailEpisodeNumber(shortTitle, id),
+            poster: episode.poster,
+            releaseDate: episode.releaseDate,
+            duration: episode.duration,
+        });
+    });
 
-    const handleJumpToActive = () => {
-        if (viewMode === "grid") {
-            const activeCard = document.querySelector('[data-active="true"]');
-            if (activeCard) {
-                activeCard.scrollIntoView({ behavior: "smooth", block: "center" });
-            }
+    return [...records.values()];
+}
+
+export default function RelatedEpisodes({ episodes = EMPTY, currentEpisodeId }) {
+    const { episodeId } = useParams();
+    const currentId = normalizeEpisodeId(currentEpisodeId || episodeId || "");
+    const headingId = useId();
+    const railId = useId();
+    const searchRef = useRef(null);
+    const listRef = useRef(null);
+    const jumpPending = useRef(false);
+    const [search, setSearch] = useState({ currentId, value: "" });
+    const searchQuery = search.currentId === currentId ? search.value : "";
+    const query = searchQuery.trim().toLocaleLowerCase("id-ID");
+
+    const records = useMemo(
+        () => collectEpisodes(Array.isArray(episodes) ? episodes : EMPTY, currentId),
+        [episodes, currentId],
+    );
+    const hasCurrent = records.some(({ isCurrent }) => isCurrent);
+    const numericQuery = /^\d+(?:[.,]\d+)?$/.test(query) ? Number(query.replace(",", ".")) : null;
+    const filtered = !query ? records : records.filter(({ title, originalTitle, number }) =>
+        numericQuery === null
+            ? title.toLocaleLowerCase("id-ID").includes(query) || originalTitle.toLocaleLowerCase("id-ID").includes(query)
+            : number === numericQuery
+    );
+
+    const scrollToCurrent = useCallback((animate = false) => {
+        const list = listRef.current;
+        const item = list?.querySelector('[aria-current="page"]');
+        if (!item) return;
+
+        const outer = list.getBoundingClientRect();
+        const inner = item.getBoundingClientRect();
+        if (inner.top >= outer.top && inner.bottom <= outer.bottom) return;
+        const top = list.scrollTop + inner.top - outer.top - (list.clientHeight - inner.height) / 2;
+        const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        list.scrollTo({ top, behavior: animate && !reduced ? "smooth" : "instant" });
+    }, []);
+
+    useLayoutEffect(() => {
+        if (query || !hasCurrent) return;
+        scrollToCurrent(jumpPending.current);
+        jumpPending.current = false;
+    }, [currentId, hasCurrent, query, records, scrollToCurrent]);
+
+    function changeSearch(value) {
+        setSearch({ currentId, value });
+    }
+
+    function jumpToCurrent() {
+        if (query) {
+            jumpPending.current = true;
+            changeSearch("");
         } else {
-            const container = scrollRef.current;
-            if (container) {
-                const activeCard = container.querySelector('[data-active="true"]');
-                if (activeCard) {
-                    activeCard.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
-                }
-            }
+            scrollToCurrent(true);
         }
-    };
+    }
+
+    function watch(event) {
+        if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        changeSearch("");
+        window.scrollTo({ top: 0, behavior: "instant" });
+    }
 
     return (
-        <div className="relative group">
-            {/* Ambient Background Aura */}
-            {isDark && (
-                <div className="absolute -inset-1 rounded-3xl blur-2xl opacity-30 bg-gradient-to-br from-[#ff1e56]/15 via-transparent to-transparent pointer-events-none" />
-            )}
-
-            {/* Luxury Glassmorphic Chassis Container */}
-            <div
-                className={`relative overflow-hidden transition-all duration-500 rounded-2xl sm:rounded-3xl border shadow-2xl backdrop-blur-xl p-3.5 xs:p-4 sm:p-6 md:p-7 ${
-                    isDark
-                        ? "bg-[#0b0406]/90 border-white/5 shadow-2xl"
-                        : "bg-white/95 border-slate-200 shadow-xl"
-                }`}
-            >
-                {/* Header Controls */}
-                <RelatedHeader
-                    episodesCount={episodes.length}
-                    hasEpisodes={hasEpisodes}
-                    viewMode={viewMode}
-                    onViewModeChange={setViewMode}
-                    searchQuery={searchQuery}
-                    onSearchChange={setSearchQuery}
-                    onJumpToActive={activeIndex >= 0 ? handleJumpToActive : undefined}
-                />
-
-                {/* Content: Carousel Mode or Grid Mode */}
-                {viewMode === "carousel" ? (
-                    <div className="relative">
-                        <ScrollPaddles
-                            canScrollLeft={canScrollLeft}
-                            canScrollRight={canScrollRight}
-                            onScroll={scrollBy}
-                        />
-
-                        <div
-                            ref={scrollRef}
-                            className="flex gap-3 sm:gap-4 overflow-x-auto scrollbar-hide py-3 sm:py-4 px-2 sm:px-3"
-                            style={{
-                                scrollbarWidth: "none",
-                                scrollSnapType: "x mandatory",
-                                scrollBehavior: "smooth",
-                            }}
-                        >
-                            {displayedEpisodes.length > 0 ? (
-                                displayedEpisodes.map((ep, index) => {
-                                    const originalIndex = episodes.indexOf(ep);
-                                    return (
-                                        <div
-                                            key={`${ep.episodeId || ep.slug || index}-${index}`}
-                                            style={{ scrollSnapAlign: "start", flexShrink: 0 }}
-                                        >
-                                            <EpisodeCard
-                                                ep={ep}
-                                                index={originalIndex >= 0 ? originalIndex : index}
-                                                isActive={originalIndex === activeIndex}
-                                                handleEpisodeClick={handleEpisodeClick}
-                                                isGrid={false}
-                                            />
-                                        </div>
-                                    );
-                                })
-                            ) : (
-                                <div className="w-full py-8 text-center text-xs opacity-60">
-                                    Tidak ada episode yang cocok dengan pencarian "{searchQuery}"
-                                </div>
-                            )}
-                        </div>
-                    </div>
-                ) : (
-                    /* Grid Mode View */
-                    <div className="pt-2">
-                        {displayedEpisodes.length > 0 ? (
-                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 sm:gap-4">
-                                {displayedEpisodes.map((ep, index) => {
-                                    const originalIndex = episodes.indexOf(ep);
-                                    return (
-                                        <EpisodeCard
-                                            key={`${ep.episodeId || ep.slug || index}-${index}`}
-                                            ep={ep}
-                                            index={originalIndex >= 0 ? originalIndex : index}
-                                            isActive={originalIndex === activeIndex}
-                                            handleEpisodeClick={handleEpisodeClick}
-                                            isGrid={true}
-                                        />
-                                    );
-                                })}
-                            </div>
-                        ) : (
-                            <div className="w-full py-8 text-center text-xs opacity-60">
-                                Tidak ada episode yang cocok dengan pencarian "{searchQuery}"
-                            </div>
-                        )}
-                    </div>
+        <section id="watch-episodes" className="watch-episodes" aria-labelledby={headingId}>
+            <div className="watch-episodes-head">
+                <div>
+                    <h2 id={headingId}>Daftar episode</h2>
+                    {records.length > 0 && <p>{records.length} episode</p>}
+                </div>
+                {hasCurrent && (
+                    <button type="button" className="watch-episode-jump" onClick={jumpToCurrent} aria-controls={railId}>
+                        <LocateFixed size={16} aria-hidden="true" />
+                        Episode aktif
+                    </button>
                 )}
             </div>
-        </div>
+
+            {records.length > 0 ? (
+                <>
+                    <div className="watch-episode-search">
+                        <Search size={17} aria-hidden="true" />
+                        <input
+                            ref={searchRef}
+                            type="search"
+                            aria-label="Cari episode"
+                            aria-controls={railId}
+                            placeholder="Cari episode"
+                            value={searchQuery}
+                            onChange={(event) => changeSearch(event.target.value)}
+                        />
+                        {searchQuery && (
+                            <button type="button" aria-label="Hapus pencarian episode" onClick={() => {
+                                changeSearch("");
+                                searchRef.current?.focus();
+                            }}>
+                                <X size={17} aria-hidden="true" />
+                            </button>
+                        )}
+                    </div>
+                    {filtered.length > 0 ? (
+                        <ul ref={listRef} id={railId} className="watch-episode-list" aria-labelledby={headingId} tabIndex={0}>
+                            {filtered.map((record) => <EpisodeCard key={record.key} episode={record} onWatch={watch} />)}
+                        </ul>
+                    ) : (
+                        <p id={railId} className="watch-episode-empty" role="status">Episode tidak ditemukan.</p>
+                    )}
+                </>
+            ) : (
+                <p className="watch-episode-empty">Belum ada episode untuk ditampilkan.</p>
+            )}
+        </section>
     );
 }

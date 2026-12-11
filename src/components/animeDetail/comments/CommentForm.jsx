@@ -6,18 +6,20 @@ import { useTheme } from "../../../context/ThemeContext";
 export function CommentAvatar({ src, name, size = "md" }) {
     const { theme } = useTheme();
     const isDark = theme === "dark";
+    const [failedSource, setFailedSource] = useState(null);
     const dimension = size === "sm" ? "w-7 h-7 text-[11px]" : "w-10 h-10 text-sm";
     const initial = (name?.trim()?.[0] || "?").toUpperCase();
 
     return (
         <div
-            className={`${dimension} shrink-0 rounded-2xl overflow-hidden flex items-center justify-center font-black uppercase select-none border transition-transform duration-300 hover:scale-105 shadow-md ${isDark
+            aria-hidden="true"
+            className={`detail-comment-avatar ${dimension} shrink-0 rounded-2xl overflow-hidden flex items-center justify-center font-black uppercase select-none border transition-transform duration-300 hover:scale-105 shadow-md ${isDark
                 ? "bg-[#1a0a0f] border-white/10 text-[#ff1e56]"
                 : "bg-rose-50 border-rose-200 text-rose-600"
                 }`}
         >
-            {src ? (
-                <img src={src} alt={name} className="w-full h-full object-cover" loading="lazy" />
+            {src && src !== failedSource ? (
+                <img key={src} src={src} alt="" className="w-full h-full object-cover" loading="lazy" onError={() => setFailedSource(src)} />
             ) : (
                 <span>{initial}</span>
             )}
@@ -78,7 +80,7 @@ export default function CommentForm({
     };
 
     return (
-        <div className={compact ? "w-full" : "flex gap-3 sm:gap-4 w-full items-start"}>
+        <div className={compact ? "detail-comment-form w-full" : "detail-comment-form flex gap-3 sm:gap-4 w-full items-start"}>
             {!compact && (
                 <div className="pt-0.5">
                     <CommentAvatar src={avatarSrc} name={displayName} />
@@ -88,7 +90,7 @@ export default function CommentForm({
             <div className="min-w-0 flex-1">
                 {/* Luxury Card Textarea Container */}
                 <div
-                    className={`rounded-2xl border transition-all duration-300 p-3 sm:p-3.5 focus-within:shadow-[0_0_25px_rgba(255,30,86,0.15)] ${isDark
+                    className={`detail-comment-fields rounded-2xl border transition-all duration-300 p-3 sm:p-3.5 focus-within:shadow-[0_0_25px_rgba(255,30,86,0.15)] ${isDark
                         ? "bg-white/[0.02] border-white/10 focus-within:border-[#ff1e56]/50 focus-within:bg-white/[0.04]"
                         : "bg-slate-50/70 border-slate-200 focus-within:border-rose-400 focus-within:bg-white shadow-xs"
                         }`}
@@ -103,12 +105,13 @@ export default function CommentForm({
                         onKeyDown={handleKeyDown}
                         rows={compact ? 1 : 2}
                         placeholder={placeholder}
+                        aria-label={placeholder}
                         className={`w-full min-w-[150px] resize-none bg-transparent text-[13px] sm:text-sm leading-relaxed outline-none transition-colors duration-200 placeholder:opacity-50 ${isDark ? "text-slate-100 placeholder:text-slate-500" : "text-slate-800 placeholder:text-slate-400"
                             }`}
                     />
 
                     {/* Bottom toolbar inside input box */}
-                    <div className="flex items-center justify-between gap-2 mt-2 pt-2 border-t border-white/5">
+                    <div className="detail-comment-form-tools flex items-center justify-between gap-2 mt-2 pt-2 border-t border-white/5">
                         <div className="flex items-center gap-2 text-[10px] font-bold text-slate-500 select-none">
                             <span className="hidden sm:inline-flex items-center gap-1">
                                 <kbd className={`px-1.5 py-0.5 rounded text-[8px] font-mono border ${isDark ? "bg-white/5 border-white/10 text-slate-400" : "bg-slate-200 border-slate-300 text-slate-600"}`}>
@@ -123,7 +126,7 @@ export default function CommentForm({
                                 <button
                                     type="button"
                                     onClick={onCancel}
-                                    className={`px-3 py-1.5 rounded-xl text-[11px] font-black uppercase tracking-wider transition-colors duration-200 cursor-pointer ${isDark ? "text-slate-400 hover:text-white hover:bg-white/5" : "text-slate-500 hover:text-slate-800 hover:bg-slate-100"
+                                    className={`detail-comment-cancel px-3 py-1.5 rounded-xl text-[11px] font-black uppercase tracking-wider transition-colors duration-200 cursor-pointer ${isDark ? "text-slate-400 hover:text-white hover:bg-white/5" : "text-slate-500 hover:text-slate-800 hover:bg-slate-100"
                                         }`}
                                 >
                                     Batal
@@ -136,7 +139,7 @@ export default function CommentForm({
                                 type="button"
                                 onClick={handleSubmit}
                                 disabled={!canSubmit}
-                                className={`px-4 py-1.5 flex items-center justify-center gap-1.5 rounded-xl text-[11px] font-black tracking-wider uppercase transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ${canSubmit
+                                className={`detail-comment-submit px-4 py-1.5 flex items-center justify-center gap-1.5 rounded-xl text-[11px] font-black tracking-wider uppercase transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ${canSubmit
                                     ? "bg-gradient-to-r from-[#ff1e56] to-[#c41e3a] text-white shadow-[0_0_20px_rgba(255,30,86,0.35)] hover:shadow-[0_0_25px_rgba(255,30,86,0.5)]"
                                     : isDark
                                         ? "bg-white/5 text-slate-500"
@@ -145,13 +148,13 @@ export default function CommentForm({
                             >
                                 {posting ? (
                                     <>
-                                        <i className="fa-solid fa-spinner fa-spin text-xs" />
+                                        <i className="fa-solid fa-spinner fa-spin text-xs" aria-hidden="true" />
                                         <span>Mengirim...</span>
                                     </>
                                 ) : (
                                     <>
                                         <span>{submitLabel}</span>
-                                        <i className="fa-solid fa-paper-plane text-[10px]" />
+                                        <i className="fa-solid fa-paper-plane text-[10px]" aria-hidden="true" />
                                     </>
                                 )}
                             </motion.button>

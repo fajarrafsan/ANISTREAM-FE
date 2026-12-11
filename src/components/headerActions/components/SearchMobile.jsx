@@ -1,14 +1,16 @@
-import { useRef, useEffect } from "react";
-import { useLocation } from "react-router-dom";
-import { Search, X } from "lucide-react";
+import { useCallback, useLayoutEffect, useRef } from "react";
+import { flushSync } from "react-dom";
+import { ArrowRight, LoaderCircle, Search, X } from "lucide-react";
 import SearchModal from "../../searchModal";
+import "./HeaderSearch.css";
 
 export default function MobileSearch({
-    isDark,
     searchQuery,
     setSearchQuery,
     searchLoading,
     onSubmit,
+    onRetry,
+    onRequestLogin,
     onKeyDown,
     onCloseMobileSearch,
     isSearchOpen,
@@ -17,95 +19,131 @@ export default function MobileSearch({
     openSearch,
     mobileSearchOpen,
     setMobileSearchOpen,
+    triggerRef,
 }) {
     const mobileSearchRef = useRef(null);
+    const internalTriggerRef = useRef(null);
+    const openerRef = triggerRef ?? internalTriggerRef;
     const inputRef = useRef(null);
-    const location = useLocation();
+    const restoreFocus = useRef(false);
+    useLayoutEffect(() => {
+        if (mobileSearchOpen || !restoreFocus.current) return;
+        restoreFocus.current = false;
+        openerRef.current?.focus({ preventScroll: true });
+    }, [mobileSearchOpen, openerRef]);
 
-    useEffect(() => {
-        if (!mobileSearchOpen) return;
-        const timer = setTimeout(() => {
-            inputRef.current?.focus();
-            openSearch();
-        }, 100);
-        return () => clearTimeout(timer);
-    }, [mobileSearchOpen, openSearch]);
-
-    useEffect(() => {
+    const closeSearch = useCallback(() => {
+        restoreFocus.current = true;
         onCloseMobileSearch();
-    }, [location.pathname, onCloseMobileSearch]);
+    }, [onCloseMobileSearch]);
 
-    if (!mobileSearchOpen) {
-        return (
-            <div className="shrink-0 md:hidden" ref={mobileSearchRef}>
-                <button
-                    type="button"
-                    aria-label="Buka pencarian anime"
-                    onClick={() => setMobileSearchOpen(true)}
-                    className={`grid size-11 place-items-center rounded-xl border cursor-pointer transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 ${
-                        isDark
-                            ? "bg-white/[0.04] border-white/10 text-zinc-300 hover:bg-white/[0.08] hover:text-white focus-visible:ring-offset-zinc-950"
-                            : "bg-white/80 border-zinc-200 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 focus-visible:ring-offset-white"
-                    }`}
-                >
-                    <Search size={19} strokeWidth={1.8} aria-hidden="true" />
-                </button>
-            </div>
-        );
+    function handleOpen() {
+        // Focus within the tap so mobile browsers can show the software keyboard.
+        flushSync(() => {
+            setMobileSearchOpen(true);
+            openSearch();
+        });
+        inputRef.current?.focus({ preventScroll: true });
+    }
+
+    function keepFocusInSearch(event) {
+        if (!mobileSearchOpen || event.key !== "Tab") return;
+
+        const focusable = Array.from(event.currentTarget.querySelectorAll("input:not(:disabled), button:not(:disabled), a[href]"))
+            .filter((element) => element.getClientRects().length > 0);
+        const first = focusable[0];
+        const last = focusable.at(-1);
+        const target = event.shiftKey ? first : last;
+
+        if (target && document.activeElement === target) {
+            event.preventDefault();
+            (event.shiftKey ? last : first).focus();
+        }
     }
 
     return (
         <div
-            className="relative z-50 flex min-w-0 flex-1 items-center gap-2 md:hidden"
+            className="site-header-search site-header-search-mobile"
+            data-open={mobileSearchOpen}
             ref={mobileSearchRef}
+            role={mobileSearchOpen ? "dialog" : undefined}
+            aria-modal={mobileSearchOpen || undefined}
+            aria-label={mobileSearchOpen ? "Pencarian anime" : undefined}
+            onKeyDown={keepFocusInSearch}
         >
-            <label
-                className={`relative z-50 flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-xl border px-3 ring-2 ring-red-500/10 ${
-                    isDark
-                        ? "bg-white/[0.06] border-red-400/50"
-                        : "bg-white border-red-500/50"
-                }`}
-            >
-                <Search size={18} strokeWidth={1.8} aria-hidden="true" className={`shrink-0 ${isDark ? "text-zinc-400" : "text-zinc-500"}`} />
-                <input
-                    ref={inputRef}
-                    type="search"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    onKeyDown={onKeyDown}
-                    aria-label="Cari anime"
-                    placeholder={searchLoading ? "Mencari..." : "Cari anime..."}
-                    disabled={searchLoading}
-                    className={`h-full min-w-0 flex-1 bg-transparent text-base font-medium outline-none disabled:opacity-60 [&::-webkit-search-cancel-button]:appearance-none ${
-                        isDark ? "text-white placeholder:text-zinc-400" : "text-zinc-900 placeholder:text-zinc-500"
-                    }`}
-                />
-            </label>
-            <button
-                type="button"
-                aria-label="Tutup pencarian"
-                onClick={onCloseMobileSearch}
-                className={`relative z-50 grid size-11 shrink-0 place-items-center rounded-xl border cursor-pointer transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 ${
-                    isDark
-                        ? "border-white/10 bg-white/[0.04] text-zinc-300 hover:bg-white/[0.08] hover:text-white"
-                        : "border-zinc-200 bg-white/80 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
-                }`}
-            >
-                <X size={19} strokeWidth={1.8} aria-hidden="true" />
-            </button>
+            {!mobileSearchOpen ? (
+                <button
+                    type="button"
+                    ref={openerRef}
+                    aria-label="Buka pencarian anime"
+                    aria-expanded={false}
+                    aria-haspopup="dialog"
+                    onClick={handleOpen}
+                    className="site-header-search-icon-button"
+                >
+                    <Search size={19} aria-hidden="true" />
+                </button>
+            ) : (
+                <>
+                    <form
+                        role="search"
+                        aria-label="Pencarian cepat"
+                        className="site-header-search-field"
+                        data-active="true"
+                        onSubmit={(event) => { event.preventDefault(); onSubmit(); }}
+                    >
+                        {searchLoading
+                            ? <LoaderCircle className="site-header-search-glyph motion-safe:animate-spin" size={18} aria-hidden="true" />
+                            : <Search className="site-header-search-glyph" size={18} aria-hidden="true" />}
+                        <input
+                            ref={inputRef}
+                            type="search"
+                            value={searchQuery}
+                            onChange={(event) => setSearchQuery(event.target.value)}
+                            onKeyDown={(event) => {
+                                if (event.key === "Escape") {
+                                    event.preventDefault();
+                                    event.stopPropagation();
+                                    closeSearch();
+                                    return;
+                                }
+                                onKeyDown(event);
+                            }}
+                            aria-label="Cari anime"
+                            placeholder="Cari anime…"
+                            autoComplete="off"
+                            enterKeyHint="search"
+                        />
+                        {searchQuery.trim() && (
+                            <button type="submit" className="site-header-search-submit" aria-label="Lihat hasil pencarian">
+                                <ArrowRight size={17} aria-hidden="true" />
+                            </button>
+                        )}
+                    </form>
+                    <button
+                        type="button"
+                        aria-label="Tutup pencarian"
+                        onClick={closeSearch}
+                        className="site-header-search-icon-button site-header-search-close"
+                    >
+                        <X size={20} aria-hidden="true" />
+                    </button>
 
-            <SearchModal
-                isOpen={isSearchOpen}
-                results={searchResults}
-                query={searchQuery}
-                phase={searchPhase}
-                onClose={onCloseMobileSearch}
-                anchorRef={mobileSearchRef}
-                isDark={isDark}
-                onSubmit={onSubmit}
-                searchLoading={searchLoading}
-                isMobile
-            />
+                    {isSearchOpen && (
+                        <SearchModal
+                            results={searchResults}
+                            query={searchQuery}
+                            phase={searchPhase}
+                            onClose={closeSearch}
+                            anchorRef={mobileSearchRef}
+                            onSubmit={onSubmit}
+                            onRetry={onRetry}
+                            onRequestLogin={onRequestLogin}
+                            isMobile
+                        />
+                    )}
+                </>
+            )}
         </div>
     );
 }

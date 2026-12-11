@@ -1,78 +1,43 @@
-import { useState, useEffect, useCallback } from 'react';
-import { api } from '../api/axios'; 
+import { useEffect, useState } from "react";
+import { api } from "../api/axios";
 
-export default function useAnimeCatalog() {
-    const [activeTab, setActiveTab] = useState('popular');
-    const [page, setPage] = useState(1);
-    const [order, setOrder] = useState('latest');
-    const [genreId, setGenreId] = useState(''); 
-    const [data, setData] = useState([]);
-    const [pagination, setPagination] = useState(null);
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState(null);
+const pending = { data: [], pagination: null, loading: true, error: null };
 
-    const fetchData = useCallback(async () => {
-        setLoading(true);
-        setError(null);
-        try {
-            let url = '';
+function catalogPath(tab, page, order, genreId) {
+    const params = new URLSearchParams({ page: String(page) });
+    if (genreId) return `/anime/genres/${encodeURIComponent(genreId)}?${params}`;
+    if (tab === "all") return "/anime/all";
+    if (tab === "complete" || tab === "ongoing") params.set("order", order);
+    return `/anime/${tab}?${params}`;
+}
 
-            if (genreId) {
-                url = `/anime/genres/${genreId}?page=${page}`;
-            } else {
-                if (activeTab === 'popular') url = `/anime/popular?page=${page}`;
-                if (activeTab === 'complete') url = `/anime/complete?page=${page}&order=${order}`;
-                if (activeTab === 'ongoing') url = `/anime/ongoing?page=${page}&order=${order}`;
-                if (activeTab === 'recent') url = `/anime/recent?page=${page}`;
-                if (activeTab === 'movies') url = `/anime/movies?page=${page}`; 
-                if (activeTab === 'all') url = `/anime/all`;
-            }
-
-            const res = await api.get(url);
-
-            // Khusus indeks A-Z, data tidak memiliki paginasi standar halaman
-            if (activeTab === 'all' && !genreId) {
-                setData(res.data.data ?? []);
-                setPagination(null);
-            } else {
-                setData(res.data.data ?? []);
-                setPagination(res.data.pagination ?? null);
-            }
-        } catch (err) {
-            setError(err.response?.data?.message ?? err.message ?? 'Gagal memuat data');
-            setData([]);
-        } finally {
-            setLoading(false);
-        }
-    }, [activeTab, page, order, genreId]);
+export default function useAnimeCatalog({ tab, page, order, genreId }) {
+    const path = catalogPath(tab, page, order, genreId);
+    const [result, setResult] = useState(null);
+    const [attempt, setAttempt] = useState(0);
 
     useEffect(() => {
-        fetchData();
-    }, [fetchData]);
+        const controller = new AbortController();
 
-    const changeTab = (tab) => {
-        if (tab === activeTab) return;
-        setActiveTab(tab);
-        setGenreId(''); // Reset filter genre server-side saat pindah tab biasa
-        setPage(1);
-        setOrder('latest'); 
-        setData([]);
-    };
+        async function load() {
+            try {
+                const response = await api.get(path, { signal: controller.signal });
+                const { data, pagination } = response.data ?? {};
+                if (!Array.isArray(data)) throw new Error("Data katalog tidak valid.");
+                if (!controller.signal.aborted) {
+                    setResult({ path, attempt, data, pagination: pagination ?? null, loading: false, error: null });
+                }
+            } catch {
+                if (!controller.signal.aborted) {
+                    setResult({ ...pending, path, attempt, loading: false, error: "Katalog belum bisa dimuat." });
+                }
+            }
+        }
 
-    const changeGenre = (gId) => {
-        setGenreId(gId);
-        setPage(1);
-        setData([]);
-    };
+        load();
+        return () => controller.abort();
+    }, [path, attempt]);
 
-    return {
-        activeTab, changeTab,
-        page, setPage,
-        order, setOrder,
-        genreId, changeGenre, 
-        data, pagination,
-        loading, error,
-        isRecent: activeTab === 'recent',
-        isAll: activeTab === 'all',
-    };
+    const current = result?.path === path && result.attempt === attempt ? result : pending;
+    return { ...current, retry: () => setAttempt((previous) => previous + 1) };
 }

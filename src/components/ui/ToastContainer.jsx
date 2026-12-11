@@ -1,40 +1,46 @@
-import { useEffect, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { useEffect, useLayoutEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import Toast from "./Toast";
+import { toastTypes } from "./toastTheme";
+import "./toast.css";
 
-export default function ToastContainer({ toasts, onRemove }) {
-    const [isDesktop, setIsDesktop] = useState(() =>
-        typeof window !== "undefined" ? window.matchMedia("(min-width: 640px)").matches : false
-    );
+const MAX_VISIBLE = 3;
+
+function announce(toast) {
+    const { label } = toastTypes[toast.type] ?? toastTypes.info;
+    return [label + ".", toast.message, toast.subMessage].filter(Boolean).join(" ");
+}
+
+export default function ToastContainer({ toasts, onRemove, host }) {
+    const [portal] = useState(() => document.createElement("div"));
+    const [pageHidden, setPageHidden] = useState(() => document.hidden);
+    const visible = toasts.slice(0, host ? 1 : MAX_VISIBLE);
+
+    useLayoutEffect(() => {
+        (host ?? document.body).append(portal);
+        return () => portal.remove();
+    }, [host, portal]);
 
     useEffect(() => {
-        const mq = window.matchMedia("(min-width: 640px)");
-        const handler = (e) => setIsDesktop(e.matches);
-        mq.addEventListener("change", handler);
-        return () => mq.removeEventListener("change", handler);
+        const update = () => setPageHidden(document.hidden);
+        document.addEventListener("visibilitychange", update);
+        return () => document.removeEventListener("visibilitychange", update);
     }, []);
 
-    if (toasts.length === 0) return null;
-
-    return (
-        <div
-            className="fixed z-[99999] flex flex-col gap-2.5 sm:gap-3 pointer-events-none
-                bottom-[max(1rem,env(safe-area-inset-bottom))] left-3 right-3
-                sm:bottom-6 sm:left-auto sm:right-6 sm:w-auto
-                items-stretch sm:items-end"
-            aria-label="Notifikasi"
-        >
-            <AnimatePresence mode="popLayout">
-                {toasts.map((toast) => (
-                    <motion.div
-                        key={toast.id}
-                        layout
-                        className="pointer-events-auto w-full sm:w-auto max-w-[calc(100vw-24px)] sm:max-w-none"
-                    >
-                        <Toast toast={toast} onRemove={onRemove} isDesktop={isDesktop} />
-                    </motion.div>
-                ))}
-            </AnimatePresence>
-        </div>
+    return createPortal(
+        <>
+            <div className="sr-only" role="status" aria-atomic="false" aria-relevant="additions">
+                {visible.filter((item) => item.type !== "error").map((item) => <p key={item.id}>{announce(item)}</p>)}
+            </div>
+            <div className="sr-only" role="alert" aria-atomic="false" aria-relevant="additions">
+                {visible.filter((item) => item.type === "error").map((item) => <p key={item.id}>{announce(item)}</p>)}
+            </div>
+            {visible.length > 0 && (
+                <ul className="toast-stack" data-inside-dialog={Boolean(host)} role="list" aria-label="Notifikasi">
+                    {visible.map((toast) => <Toast key={toast.id} toast={toast} onRemove={onRemove} pageHidden={pageHidden} />)}
+                </ul>
+            )}
+        </>,
+        portal,
     );
 }

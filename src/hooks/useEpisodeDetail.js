@@ -1,36 +1,45 @@
-// src/hooks/useEpisodeDetail.js
-import { useState, useEffect, useRef } from 'react';
-import { useParams } from 'react-router-dom';
-import { api } from '../api/axios';
+import { useEffect, useState } from "react";
+import { useParams } from "react-router-dom";
+import { api } from "../api/axios";
+
+const pending = { episode: null, loading: true, error: null };
 
 export default function useEpisodeDetail() {
     const { episodeId } = useParams();
-    const [episode, setEpisode] = useState(null);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(null);
-    const prevEpisodeRef = useRef(null);
+    const [result, setResult] = useState(null);
+    const [request, setRequest] = useState(0);
 
     useEffect(() => {
         if (!episodeId) return;
+        const controller = new AbortController();
 
-        const fetchEpisode = async () => {
-            setLoading(true);
-            setError(null);
+        async function load() {
             try {
-                const res = await api.get(`/anime/episode/${episodeId}`);
-                const data = res.data.data;
-                setEpisode(data);
-                prevEpisodeRef.current = data;
-            } catch (err) {
-                setError(err.response?.data?.message ?? err.message ?? 'Terjadi kesalahan');
-                setEpisode(null);
-            } finally {
-                setLoading(false);
+                const response = await api.get(`/anime/episode/${encodeURIComponent(episodeId)}`, { signal: controller.signal });
+                const episode = response.data?.data;
+                if (!episode?.title && !episode?.animeId) throw new Error("Data episode tidak tersedia.");
+                if (!controller.signal.aborted) setResult({ episodeId, episode, loading: false, error: null });
+            } catch (error) {
+                if (controller.signal.aborted) return;
+                setResult({
+                    episodeId,
+                    episode: null,
+                    loading: false,
+                    error: error.response?.status === 404
+                        ? "Episode ini tidak ditemukan."
+                        : "Episode belum bisa dimuat. Silakan coba lagi.",
+                });
             }
-        };
+        }
 
-        fetchEpisode();
-    }, [episodeId]);
+        load();
+        return () => controller.abort();
+    }, [episodeId, request]);
 
-    return { episode, loading, error, prevEpisode: prevEpisodeRef.current };
+    function retry() {
+        setResult(null);
+        setRequest((attempt) => attempt + 1);
+    }
+
+    return { ...(result && result.episodeId === episodeId ? result : pending), retry };
 }

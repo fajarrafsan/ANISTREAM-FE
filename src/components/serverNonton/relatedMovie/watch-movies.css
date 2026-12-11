@@ -1,0 +1,93 @@
+.watch-movies { min-width: 0; color: var(--watch-text); }
+
+.watch-movies-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .6rem;
+    min-height: 2.75rem;
+    margin-bottom: .5rem;
+}
+
+.watch-movies-head h2 {
+    font: 700 clamp(1.22rem, 2.4vw, 1.65rem)/1.16 var(--font-display);
+    letter-spacing: -.025em;
+}
+
+.watch-movies-controls { display: flex; align-items: center; gap: .2rem; }
+
+.watch-movies-controls button {
+    display: grid;
+    place-items: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    border-radius: .34rem;
+    color: var(--watch-muted);
+    cursor: pointer;
+}
+
+.watch-movies-controls button:hover:not([aria-disabled="true"]) {
+    color: var(--watch-text);
+    background: var(--watch-inset);
+}
+
+.watch-movies-controls button[aria-disabled="true"] { opacity: .5; cursor: default; }
+
+.watch-movies-rail {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: clamp(7rem, 37vw, 10.5rem);
+    gap: clamp(.65rem, 1.3vw, 1rem);
+    overflow-x: auto;
+    padding-bottom: .4rem;
+    overscroll-behavior-inline: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+    scrollbar-color: var(--watch-line) transparent;
+    list-style: none;
+}
+
+.watch-movies-rail > li { min-width: 0; scroll-snap-align: start; }
+.watch-movie-card { display: block; border-radius: .33rem; }
+
+.watch-movie-poster {
+    position: relative;
+    display: grid;
+    place-items: center;
+    aspect-ratio: 2 / 3;
+    overflow: hidden;
+    border-radius: .33rem;
+    color: var(--watch-muted);
+    background: var(--watch-inset);
+}
+
+.watch-movie-poster img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.watch-movie-card h3, .watch-movie-card p {
+    display: -webkit-box;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.watch-movie-card h3 {
+    margin-top: .47rem;
+    font-size: .87rem;
+    line-height: 1.25;
+    font-weight: 680;
+}
+
+.watch-movie-card p { margin-top: .16rem; color: var(--watch-muted); font-size: .71rem; }
+a.watch-movie-card:hover h3 { text-decoration: underline; text-underline-offset: .18em; }
+
+.watch-movies :is(button, a, .watch-movies-rail):focus-visible {
+    outline: 2px solid var(--watch-accent);
+    outline-offset: -2px;
+}

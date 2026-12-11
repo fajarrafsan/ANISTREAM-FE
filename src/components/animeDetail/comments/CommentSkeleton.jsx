@@ -5,7 +5,7 @@ function Pulse({ className = "" }) {
     const isDark = theme === "dark";
     return (
         <div
-            className={`da-animate-pulse rounded ${isDark ? "bg-[#2a1117]/60" : "bg-slate-200"} ${className}`}
+            className={`detail-comment-placeholder da-animate-pulse rounded ${isDark ? "bg-[#2a1117]/60" : "bg-slate-200"} ${className}`}
         />
     );
 }
@@ -36,13 +36,13 @@ export default function CommentSkeleton() {
     const isDark = theme === "dark";
 
     return (
-        <div className="space-y-5 sm:space-y-6 relative overflow-hidden">
+        <div className="space-y-5 sm:space-y-6 relative overflow-hidden" role="status" aria-label="Memuat komentar">
             <CommentItemSkeleton />
             <CommentItemSkeleton />
             <CommentItemSkeleton />
             <CommentItemSkeleton />
             <div
-                className="absolute inset-0 da-animate-shimmer pointer-events-none"
+                className="detail-comment-glow absolute inset-0 da-animate-shimmer pointer-events-none"
                 style={{
                     background: isDark
                         ? "linear-gradient(90deg, transparent 0%, rgba(255,30,86,0.06) 50%, transparent 100%)"

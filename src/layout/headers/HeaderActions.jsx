@@ -1,9 +1,8 @@
-/* eslint-disable no-unused-vars */
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import { flushSync } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuthModalActions } from "../../context/AuthModalContext";
 import { useAuth } from "../../context/AuthContext";
-import useToast from "../../hooks/useToast";
 import useAnimeSearch from "../../hooks/useSearchAnime";
 import { getImageUrl } from "../../components/headerActions/constants";
 import DesktopSearch from "../../components/headerActions/components/DesktopSearch";
@@ -14,22 +13,20 @@ import Hamburger from "../../components/headerActions/components/Hamburger";
 
 export default function HeaderActions({
     isDark,
-    theme,
     toggleTheme,
     menuOpen,
     setMenuOpen,
-    setActiveTab,
-    scrollToTop,
+    isMobile,
     mobileSearchOpen,
     setMobileSearchOpen,
 }) {
     const { openModal } = useAuthModalActions();
-    const { isLoggedIn, logout, user } = useAuth();
-    const toast = useToast();
+    const { isLoggedIn, isLoading: authLoading, logout, user } = useAuth();
     const navigate = useNavigate();
-    const location = useLocation();
+    const { key: locationKey } = useLocation();
 
     const [isFocused, setIsFocused] = useState(false);
+    const searchTriggerRef = useRef(null);
 
     const {
         query: searchQuery,
@@ -37,15 +34,22 @@ export default function HeaderActions({
         results: searchResults,
         isOpen: isSearchOpen,
         phase: searchPhase,
-        loading: searchLoading,
         openSearch,
-        searchAnime: triggerSearch,
+        searchAnime,
         closeSearch,
         resetSearch,
     } = useAnimeSearch();
 
-    const isOnProfile = location.pathname === "/profile";
-    const userAvatar = user?.profil?.avatar || user?.profile?.avatar || user?.avatar || null;
+    const searchKeyword = searchQuery.trim();
+    const searchLoading = searchPhase === "loading";
+    const avatarUrl = getImageUrl(user?.profil?.avatar || user?.profile?.avatar || user?.avatar, null);
+
+    useEffect(() => {
+        if (!isSearchOpen || !isLoggedIn || searchKeyword.length < 2 || searchPhase !== "idle") return;
+
+        const timer = setTimeout(() => searchAnime(searchKeyword), 320);
+        return () => clearTimeout(timer);
+    }, [isSearchOpen, isLoggedIn, searchKeyword, searchPhase, searchAnime]);
 
     const handleCloseSearch = useCallback(() => {
         closeSearch();
@@ -58,25 +62,42 @@ export default function HeaderActions({
         resetSearch();
     }, [setMobileSearchOpen, resetSearch]);
 
+    useLayoutEffect(() => {
+        handleCloseMobileSearch();
+    }, [isMobile, locationKey, handleCloseMobileSearch]);
+
+    const handleSearchLogin = useCallback((redirectAction) => {
+        // Lepaskan kunci gulir pencarian sebelum dialog masuk mengambil alih.
+        flushSync(() => {
+            if (mobileSearchOpen) handleCloseMobileSearch();
+            else handleCloseSearch();
+        });
+        if (mobileSearchOpen) searchTriggerRef.current?.focus({ preventScroll: true });
+        openModal({ mode: "login", redirectAction });
+    }, [mobileSearchOpen, handleCloseMobileSearch, handleCloseSearch, openModal]);
+
     const handleLocalSubmit = useCallback(() => {
-        const q = searchQuery.trim();
-        if (!q || searchLoading) return;
+        if (!searchKeyword || authLoading) return;
+        const goToResults = () => {
+            handleCloseMobileSearch();
+            navigate(`/search?q=${encodeURIComponent(searchKeyword)}`);
+        };
 
-        if (!isLoggedIn) {
-            toast.warning("Silakan masuk terlebih dahulu untuk mencari anime.", 3000);
-            openModal({ mode: "login" });
-            return;
-        }
+        if (isLoggedIn) goToResults();
+        else handleSearchLogin(goToResults);
+    }, [searchKeyword, authLoading, isLoggedIn, navigate, handleCloseMobileSearch, handleSearchLogin]);
 
-        // Enter membuka halaman hasil; modal hanya untuk pratinjau saat mengetik.
-        // Lewat URL agar hasil bisa di-bookmark, dibagikan, dan tombol kembali
-        // browser berperilaku seperti yang diharapkan.
-        handleCloseSearch();
-        setMobileSearchOpen(false);
-        navigate(`/search?q=${encodeURIComponent(q)}`);
-    }, [searchQuery, searchLoading, isLoggedIn, toast, openModal, navigate, handleCloseSearch, setMobileSearchOpen]);
+    function handleGuestPrompt() {
+        if (searchKeyword) handleLocalSubmit();
+        else if (!authLoading) handleSearchLogin();
+    }
+
+    function retryPreview() {
+        searchAnime(searchKeyword);
+    }
 
     const handleLocalKeyDown = useCallback((e) => {
+        if (e.nativeEvent.isComposing) return;
         if (e.key === "Enter") {
             e.preventDefault();
             handleLocalSubmit();
@@ -91,21 +112,9 @@ export default function HeaderActions({
         }
     }, [handleLocalSubmit, mobileSearchOpen, handleCloseMobileSearch, handleCloseSearch]);
 
-    const handleLogout = async () => {
-        try {
-            await logout();
-            toast.success("Berhasil logout! Sampai jumpa lagi!", 3000);
-        } catch {
-            toast.error("Gagal logout. Silakan coba lagi.", 3000);
-        }
-    };
-
     return (
-        <div className={`flex items-center gap-2 ${
-            mobileSearchOpen ? "min-w-0 flex-1 justify-end max-w-full" : "shrink-0"
-        }`}>
+        <div className="site-header-actions" data-expanded={mobileSearchOpen}>
             <DesktopSearch
-                isDark={isDark}
                 searchQuery={searchQuery}
                 setSearchQuery={setSearchQuery}
                 isFocused={isFocused}
@@ -118,14 +127,18 @@ export default function HeaderActions({
                 openSearch={openSearch}
                 onClose={handleCloseSearch}
                 onSubmit={handleLocalSubmit}
+                onRetry={retryPreview}
+                onRequestLogin={handleGuestPrompt}
             />
 
             <MobileSearch
-                isDark={isDark}
+                triggerRef={searchTriggerRef}
                 searchQuery={searchQuery}
                 setSearchQuery={setSearchQuery}
                 searchLoading={searchLoading}
                 onSubmit={handleLocalSubmit}
+                onRetry={retryPreview}
+                onRequestLogin={handleGuestPrompt}
                 onKeyDown={handleLocalKeyDown}
                 onCloseMobileSearch={handleCloseMobileSearch}
                 isSearchOpen={isSearchOpen}
@@ -142,20 +155,17 @@ export default function HeaderActions({
 
             {!mobileSearchOpen && (
                 <AuthSection
-                    isDark={isDark}
                     isLoggedIn={isLoggedIn}
+                    authLoading={authLoading}
                     user={user}
-                    userAvatar={userAvatar}
-                    isOnProfile={isOnProfile}
+                    avatarUrl={avatarUrl}
                     openModal={openModal}
-                    navigate={navigate}
-                    getImageUrl={getImageUrl}
-                    onLogout={handleLogout}
+                    onLogout={logout}
                 />
             )}
 
             {!mobileSearchOpen && (
-                <Hamburger isDark={isDark} menuOpen={menuOpen} setMenuOpen={setMenuOpen} />
+                <Hamburger menuOpen={menuOpen} setMenuOpen={setMenuOpen} />
             )}
         </div>
     );

@@ -53,9 +53,7 @@ function AppContent() {
         setActiveTab(currentPath);
     }, [location.pathname]);
 
-    const isUnauthorized =
-        location.pathname === "/unauthorized" ||
-        location.pathname === "/403";
+    const isUnauthorized = /^\/(?:unauthorized|403)\/*$/i.test(location.pathname);
 
     const isProfile = location.pathname === "/profile";
 
@@ -183,12 +181,12 @@ function AppContent() {
             </main>
 
             {/* FOOTER */}
-            {!hideLayout && !isProfile && (
+            {(!hideLayout || isDetails) && !isProfile && (
                 <Footer />
             )}
 
             {/* AUTH MODAL */}
-            {(!hideLayout || isDetails) && (
+            {(!hideLayout || isDetails || isUnauthorized) && (
                 <AuthModal />
             )}
         </div>
