@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, writeFile, unlink, rmdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildSitemap, refreshSitemap, createAppShell, createDetailShell, createDetailPage, createAnimeIndexPage, createTextSitemap, animeFromSitemap, isPrerenderableSlug, collectAnime, SITE_URL, ANIME_INDEX_PATH } from './seo.mjs';
+import { buildSitemap, refreshSitemap, createAppShell, createDetailShell, createDetailPage, createAnimeIndexPage, createTextSitemap, animeFromSitemap, prerenderedDetailFileName, collectAnime, SITE_URL, ANIME_INDEX_PATH } from './seo.mjs';
 import { createDetailMetadata, getDetailSlug, HOME_DESCRIPTION, HOME_TITLE, WEBSITE_STRUCTURED_DATA } from '../src/utils/seo.mjs';
 
 test('sitemap uses real IDs, deduplicates, and includes only public detail routes', () => {
@@ -154,12 +154,13 @@ test('detail URL normalizes encoding and rejects malformed path segments', () =>
     }
 });
 
-test('only filesystem-safe slugs are prerendered, the rest keep the shell', () => {
-    for (const slug of ['one-piece', 'naruto', 'classroom-of-the-elite-season-4']) {
-        assert(isPrerenderableSlug(slug), slug);
-    }
-    for (const slug of ['ranma-%C2%BD-2024', '..', 'a/b', '-lead', 'a b', '']) {
-        assert(!isPrerenderableSlug(slug), slug);
+test('prerendered filenames decode Unicode slugs and reject unsafe segments', () => {
+    assert.equal(prerenderedDetailFileName('one-piece'), 'one-piece.html');
+    assert.equal(prerenderedDetailFileName('ranma-%C2%BD-2024'), 'ranma-½-2024.html');
+    assert.equal(prerenderedDetailFileName('magical%E2%98%85explorer'), 'magical★explorer.html');
+
+    for (const slug of ['..', 'a/b', 'a%2Fb', 'a%5Cb', 'a%3Ab', 'a%', '-lead', 'a b', 'CON', 'LPT¹', '界'.repeat(84), '']) {
+        assert.equal(prerenderedDetailFileName(slug), null, slug);
     }
 });
 

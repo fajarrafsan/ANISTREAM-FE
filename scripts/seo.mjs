@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
@@ -116,8 +117,22 @@ export function createAppShell(html) {
         .replace('<meta name="robots" content="index, follow" />', '<meta name="robots" content="noindex, follow" />');
 }
 
-export function isPrerenderableSlug(slug) {
-    return /^[a-z0-9][a-z0-9-]{0,249}$/i.test(slug) && !/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(slug);
+export function prerenderedDetailFileName(slug) {
+    if (typeof slug !== 'string') return null;
+
+    let segment;
+    try {
+        segment = decodeURIComponent(slug);
+    } catch {
+        return null;
+    }
+
+    const portableSegment = /^[\p{L}\p{N}][\p{L}\p{M}\p{N}\p{So}-]*$/u;
+    const reservedWindowsName = /^(?:con|prn|aux|nul|(?:com|lpt)[1-9¹²³])$/i;
+    if (!portableSegment.test(segment) || reservedWindowsName.test(segment) || Buffer.byteLength(segment) > 250) return null;
+
+    // The URL uses percent encoding while the static file uses the decoded segment.
+    return segment + '.html';
 }
 
 export function createDetailPage(html, { slug, title }) {
@@ -219,8 +234,9 @@ async function buildSeo() {
 
     let written = 0;
     for (const [slug, title] of anime) {
-        if (!isPrerenderableSlug(slug)) continue;
-        await writeFile(resolve(detailDir, slug + '.html'), createDetailPage(html, { slug, title }));
+        const fileName = prerenderedDetailFileName(slug);
+        if (!fileName) continue;
+        await writeFile(resolve(detailDir, fileName), createDetailPage(html, { slug, title }));
         written += 1;
     }
     console.log('Sitemap: ' + (anime.size + 2) + ' URL publik. Detail pra-render: ' + written + '. Detail dinamis: ' + (anime.size - written) + '.');
