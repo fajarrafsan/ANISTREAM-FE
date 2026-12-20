@@ -2,3 +2,4 @@ User-agent: *
 Allow: /
 
 Sitemap: https://rafsanime.fajarrafsan.my.id/sitemap.xml
+Sitemap: https://rafsanime.fajarrafsan.my.id/sitemap-pages.xml

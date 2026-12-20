@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, writeFile, unlink, rmdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildSitemap, refreshSitemap, createAppShell, createDetailShell, createDetailPage, createAnimeIndexPage, createTextSitemap, animeFromSitemap, prerenderedDetailFileName, collectAnime, SITE_URL, ANIME_INDEX_PATH } from './seo.mjs';
+import { buildSitemap, buildPrimaryPagesSitemap, refreshSitemap, createAppShell, createDetailShell, createDetailPage, createAnimeIndexPage, createTextSitemap, animeFromSitemap, prerenderedDetailFileName, collectAnime, SITE_URL, ANIME_INDEX_PATH } from './seo.mjs';
 import { createDetailMetadata, getDetailSlug, HOME_DESCRIPTION, HOME_TITLE, WEBSITE_STRUCTURED_DATA } from '../src/utils/seo.mjs';
 
 test('sitemap uses real IDs, deduplicates, and includes only public detail routes', () => {
@@ -55,6 +55,12 @@ test('the text fallback lists the same canonical URLs as XML', () => {
     assert.equal(createTextSitemap(collectAnime(response)), locations.join('\n') + '\n');
 });
 
+test('the primary pages sitemap points to the homepage and crawlable anime index', () => {
+    const xml = buildPrimaryPagesSitemap();
+    const locations = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
+    assert.deepEqual(locations, [SITE_URL, SITE_URL + ANIME_INDEX_PATH]);
+});
+
 test('detail HTML keeps the app renderable without claiming the homepage canonical', async () => {
     const index = await readFile(new URL('../index.html', import.meta.url), 'utf8');
     const shell = createDetailShell(index);
@@ -103,6 +109,7 @@ test('primary SEO signals use the Rafsanime domain and preserve the old-domain r
     assert(!vercel.rewrites.some(({ source }) => source === '/(.*)'));
     assert(index.includes(`<link rel="canonical" href="${SITE_URL}" />`));
     assert(robots.includes(`Sitemap: ${SITE_URL}sitemap.xml`));
+    assert(robots.includes(`Sitemap: ${SITE_URL}sitemap-pages.xml`));
     assert(sitemap.includes(`<loc>${SITE_URL}</loc>`));
     assert(!sitemap.includes('https://anistream.fajarrafsan.my.id/'));
     assert.deepEqual(vercel.redirects?.[0], {
@@ -111,6 +118,11 @@ test('primary SEO signals use the Rafsanime domain and preserve the old-domain r
         destination: 'https://rafsanime.fajarrafsan.my.id/:path*',
         permanent: true,
     });
+    assert(vercel.redirects.some(({ source, destination, has, permanent }) =>
+        source === '/:path*' && destination === `${SITE_URL}:path*` && permanent &&
+        has?.some(({ type, value }) => type === 'host' && value === 'anistreasm-fe-nine.vercel.app')));
+    assert(vercel.redirects.some(({ source, destination, permanent }) =>
+        source === '/favicon.ico' && destination === '/favicon-96x96.png' && permanent));
 });
 
 test('each prerendered detail page carries its own title, description and canonical', async () => {

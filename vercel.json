@@ -12,6 +12,22 @@
       ],
       "destination": "https://rafsanime.fajarrafsan.my.id/:path*",
       "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "anistreasm-fe-nine.vercel.app"
+        }
+      ],
+      "destination": "https://rafsanime.fajarrafsan.my.id/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/favicon.ico",
+      "destination": "/favicon-96x96.png",
+      "permanent": true
     }
   ],
   "headers": [
