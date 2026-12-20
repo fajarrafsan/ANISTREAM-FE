@@ -14,6 +14,17 @@
       "permanent": true
     },
     {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "anistreasm-fe-nine.vercel.app"
+        }
+      ],
+      "destination": "https://rafsanime.fajarrafsan.my.id/",
+      "permanent": true
+    },
+    {
       "source": "/:path*",
       "has": [
         {

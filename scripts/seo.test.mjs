@@ -121,6 +121,9 @@ test('primary SEO signals use the Rafsanime domain and preserve the old-domain r
     assert(vercel.redirects.some(({ source, destination, has, permanent }) =>
         source === '/:path*' && destination === `${SITE_URL}:path*` && permanent &&
         has?.some(({ type, value }) => type === 'host' && value === 'anistreasm-fe-nine.vercel.app')));
+    assert(vercel.redirects.some(({ source, destination, has, permanent }) =>
+        source === '/' && destination === SITE_URL && permanent &&
+        has?.some(({ type, value }) => type === 'host' && value === 'anistreasm-fe-nine.vercel.app')));
     assert(vercel.redirects.some(({ source, destination, permanent }) =>
         source === '/favicon.ico' && destination === '/favicon-96x96.png' && permanent));
 });
